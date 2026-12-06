@@ -11,6 +11,8 @@ public import Mathlib.Probability.ProductMeasure
 
 @[expose] public section
 
+set_option maxSynthPendingDepth 3
+
 namespace Arxiv260405938
 
 def IsPeriodic (d : ℕ) (v : (Fin d → ℝ) → ℝ) : Prop :=

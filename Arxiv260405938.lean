@@ -781,7 +781,7 @@ private lemma s1g_pC {d} : ∀ {w : (s1g_x d) → ℂ}, MemLp w 2 (s1g_m d) →
       (ih (cm k)).summable,(ih (cm k)).tsum_eq,s1g_o
       ((cm k).integrable_norm_pow (by norm_num)) (s1g_f fun _=>s1g_q _)],
    ← lintegral_tsum (f:=fun k y=>.ofReal (‖c₁ k y‖^2))
-    fun k=>((cm k).1.norm.pow 2).aemeasurable.ennreal_ofReal,
+    fun k=>((cm k).aestronglyMeasurable.norm.pow 2).aemeasurable.ennreal_ofReal,
    lintegral_congr_ae (ae.mono fun _ h=>by
     rw[← s1g_y (fun _=>s1g_q _) (s1g_p1 h).summable,(s1g_p1 h).tsum_eq]),
    ← s1g_o (Integrable.integral_prod_right (f:=fun q=>‖W q‖^2)
@@ -1565,12 +1565,12 @@ theorem periodic_sobolev_L6_all_dim (d : ℕ) (hd : 1 ≤ d) (β : ℝ)
     (s1g_pi (pc (φ k))) (s1g_f fun _=>h6 _)).symm.trans_le
     (ofReal_le_ofReal (p6 (φ k)))).frequently
  have e6:∀ r:ℝ,|r|^6=r^6:=Even.pow_abs ⟨3,rfl⟩
- have ml:MemLp v 6 (s1g_m d):=⟨hv.2.1.1,by
-  rw[eLpNorm_eq_lintegral_rpow_enorm_toReal (by norm_num) ENNReal.ofNat_ne_top]
-  exact ENNReal.rpow_lt_top_of_nonneg (by norm_num) (((lintegral_congr fun r=>by
-   rw[ENNReal.toReal_ofNat,enorm_eq_ofReal_abs,
+ have ml:MemLp v 6 (s1g_m d):=by
+  rw[eLpNorm_eq_lintegral_rpow_enorm_toReal (by norm_num) ENNReal.ofNat_ne_top
+   hv.2.1.aestronglyMeasurable];exact ENNReal.rpow_lt_top_of_nonneg (by norm_num)
+   (((lintegral_congr fun r=>by rw[ENNReal.toReal_ofNat,enorm_eq_ofReal_abs,
     ENNReal.ofReal_rpow_of_nonneg (abs_nonneg _) (by norm_num)];exact_mod_cast congr_arg _ (e6 _))
-   |>.trans_le li).trans_lt ofReal_lt_top).ne⟩
+   |>.trans_le li).trans_lt ofReal_lt_top).ne
  have i6:Integrable (fun x=>v x^6) (s1g_m d) :=
   (ml.integrable_norm_pow (by norm_num:(6:ℕ)≠0)).congr (s1g_f fun x=>by simp[e6])
  refine⟨ml,(rpow_le_rpow (integral_nonneg fun _=>h6 _) ((ENNReal.ofReal_le_ofReal_iff pK).mp
@@ -2629,7 +2629,8 @@ theorem noncentered_L3_blowup_three_dim (θ : MeasureTheory.Measure ℝ) (hprob 
  have q:e<α - 3/2:=by dsimp[e];linarith
  obtain⟨E,b,k,a⟩:=s2_h0 (b:=1) (a:=α) (s:=e) one_pos one_le_two le_rfl q i
   (lt_min (by dsimp[e];linarith) q) one_pos
-  ⟨Measure.isProbabilityMeasure_map d,(integrable_map_measure aestronglyMeasurable_id d).mpr
+  ⟨(Measure.isProbabilityMeasure_map_iff d).2 ‹_›,
+   (integrable_map_measure aestronglyMeasurable_id d).mpr
    (l.sub (s2_c' m)),by
     rw[integral_map d (f:=fun x=>x) aestronglyMeasurable_id]
     simpa[m] using integral_sub l (s2_c' m),
@@ -2892,7 +2893,7 @@ private lemma s3_aG :∀{d} {f g:s3_o d} {b B:ℝ},0<=b->e f 6 s3_k->e g 6 s3_k-
   have m:=s3_R (by positivity) n (2*a);rwa[s3_d,<-Bc _ (2*a),<-Ay (Au fun _=>by positivity),show(
    1/6:ℝ)*(2*a:ℕ)=1/p from(eq_div_iff fun l=>by simp[l]at kp).2 (by push_cast;linarith)]at m
  exact⟨((h.integrable_norm_pow (by norm_num)).add (c.integrable_norm_pow (by norm_num))).mono' ((
-  h.1.pow 4).mul (c.1.pow 2)) (J _ fun x=>by
+  h.aestronglyMeasurable.pow 4).mul (c.aestronglyMeasurable.pow 2)) (J _ fun x=>by
    simp only[A6,Q,s3_1 (by positivity:0<=f x^4*g x^2),show∀i:ℝ,|i|^6=i^6 from Even.pow_abs ⟨3,rfl⟩]
    nlinarith[s3_m (s3_b (f x^2-g x^2)) (add_nonneg (s3_b (f x)) (s3_b (g x))),s3_m (s3_b (f x)) (
     s3_b (g x^2))]),
@@ -2934,7 +2935,8 @@ private lemma s3_aH {d : ℕ} (hd : 1 ≤ d) {b c : ℝ} (hb : (d : ℝ) / 3 ≤
       x))]:_<=2*(o^2+i x^2)) (by
       nlinarith[s3_b (p-h),s3_b (p+h),s3_b (p^2-h^2),J (wa x) w.1,J (wb x) w.2.1]:_<=36*(2*c^4+wa
        x^4+wb x^4)) (s3_b _) (by positivity)) (by ring)
-  have W:=((a1.add s1.2.1.1).pow 3).sub ((a2.add s2.2.1.1).pow 3);have E:=(
+  have W:=((a1.add s1.2.1.aestronglyMeasurable).pow 3).sub
+   ((a2.add s2.2.1.aestronglyMeasurable).pow 3);have E:=(
    memLp_two_iff_integrable_sq W).2 (((z (F.add q.1)) 72).mono' (W.pow 2) (M.mono fun _=>P (Ae (s3_b
    _))));refine A0 E (s3_ap (s3_m O.le (add_nonneg ho (s3_E b i))) (P (s3_ay E) ((Bp (B4 E) ((z (
    F.add q.1)) 72) M).trans ?_)))
@@ -4317,7 +4319,7 @@ private abbrev s4_aA:=@zero_le_one
 private abbrev s4_ar:=@pow_nonneg
 private abbrev s4_0 {a b} [NormedAddCommGroup a] [NormedSpace ℝ a] [NormedAddCommGroup b]
  [NormedSpace ℝ b]:=@ContDiff ℝ _ a _ _ b _ _ (⊤:ℕ∞)
-private abbrev s4_w {a b c d}:=@add_le_add ℝ _ _ _ _ a b c d
+private abbrev s4_w {a b c d : ℝ} (h : a ≤ b) (g : c ≤ d) := add_le_add h g
 private abbrev s4_m {a b}:=@congrArg a b
 private abbrev s4_1 {a b c}:=@congrArg₂ a b c
 private abbrev s4_aB {a b : ℝ}:=@measurableSet_uIoc ℝ _ _ _ _ a b
@@ -5699,7 +5701,8 @@ private lemma s4_bC {β T M : ℝ} (h0 : 0 < β) (h1 : β < 1) (hT : 0 < T) {u v
   cd1:∀{j:ℝ->ℝ},s4_0 j->s4_0 (deriv j):=fun h=>(contDiff_infty_iff_deriv.1 h).2
  have qm:∀l∈J,An (q l) 2 s4_c/\(∫ x,q l x^2 ∂s4_c)<=9*M^4*∫ x,r l x^2 ∂s4_c:=fun l a1=>
   let vc:=(B8 (s4_d vp a1))
-  let m2:An (q l) 2 s4_c:=.of_bound ((((vc.add (r2 a1).2.1.1).pow 3).sub (vc.pow 3)).congr (Aa _ fun
+  let m2:An (q l) 2 s4_c:=.of_bound ((((vc.add (r2 a1).2.1.aestronglyMeasurable).pow 3).sub
+   (vc.pow 3)).congr (Aa _ fun
    _=>by simp[q,r])) (2*M^3)
    ((hb l a1).mono fun _ h=>(Ad _).trans_le ((abs_sub ..).trans (by
      rw[abs_pow,abs_pow];linarith[s4_F (s4_k _) h.1 3,s4_F (s4_k _) h.2 3])))
@@ -6009,8 +6012,8 @@ private lemma s4_bJ (β s η : ℝ) (hβ0 : 0 < β) (hβ1 : β < 1) (hs0 : 0 < s
  have smN (N) (hN:1<=N):AI β T (i N)/\(∀x,i N 0 x=o N 0 x/\deriv (i N · x) 0=deriv (o N · x) 0)/\∀v,
   AI β T v->(∀x,v 0 x=o N 0 x/\deriv (v · x) 0=deriv (o N · x) 0)->∀t∈J,∀x,v t x=i N t x:=by
   obtain⟨fc,fp,⟨R,hR⟩,fe⟩:=hf N hN;obtain⟨ws,wz,we,_⟩:=wm hN;have wp:=(wn hN).1;set f:=o N;set w:=wN
-   N;have us':ContDiffOn ℝ (⊤:ℕ∞) (Ab (i N)) (s4_j T'×ˢuniv):=fc.contDiffOn.add ws.1;have d1f:=s4_ad
-   fc fp 0;have d2f:=s4_ad fc fp 1;have d1w:=(s4_N ws).2.1;have d2w:=(s4_N d1w.1).2.1
+   N;have us':ContDiffOn ℝ (⊤:ℕ∞) (Ab (i N)) (s4_j T'×ˢSet.univ):=fc.contDiffOn.add ws.1;have d1f:=
+   s4_ad fc fp 0;have d2f:=s4_ad fc fp 1;have d1w:=(s4_N ws).2.1;have d2w:=(s4_N d1w.1).2.1
   have sw:AI β T _:=⟨us'.mono (AR (Cm (by linarith[hT',tT']) tT'.le) AQ),
    fc.continuous.continuousOn.add (wp.1.mono (AR sJ AQ)),fun t l=>⟨fun x m=>s4_1 (·+·) (fp t x m)
    (wp.2 t (sJ l) x m),contDiffOn_univ.1 (us'.comp (contDiffOn_const.prodMk contDiffOn_id) fun _ _=>
