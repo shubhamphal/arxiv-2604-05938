@@ -1566,7 +1566,7 @@ theorem periodic_sobolev_L6_all_dim (d : ℕ) (hd : 1 ≤ d) (β : ℝ)
     (ofReal_le_ofReal (p6 (φ k)))).frequently
  have e6:∀ r:ℝ,|r|^6=r^6:=Even.pow_abs ⟨3,rfl⟩
  have ml:MemLp v 6 (s1g_m d):=by
-  rw[eLpNorm_eq_lintegral_rpow_enorm_toReal (by norm_num) ENNReal.ofNat_ne_top
+  rw[memLp_iff,eLpNorm_eq_lintegral_rpow_enorm_toReal (by norm_num) ENNReal.ofNat_ne_top
    hv.2.1.aestronglyMeasurable];exact ENNReal.rpow_lt_top_of_nonneg (by norm_num)
    (((lintegral_congr fun r=>by rw[ENNReal.toReal_ofNat,enorm_eq_ofReal_abs,
     ENNReal.ofReal_rpow_of_nonneg (abs_nonneg _) (by norm_num)];exact_mod_cast congr_arg _ (e6 _))
