@@ -1,0 +1,34 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Arxiv260405938.studentT3Law_properties",
+    "Arxiv260405938.paretoLaw_properties",
+    "Arxiv260405938.exists_hermitianIIDRandomData",
+    "Arxiv260405938.holder_embeds_sobolev",
+    "Arxiv260405938.periodic_sobolev_L6_all_dim",
+    "Arxiv260405938.heavyTail_freeWave_holder_sobolev_convergence",
+    "Arxiv260405938.general_Hs_randomization_freeWave_convergence",
+    "Arxiv260405938.criticalMoment_pareto_divergence",
+    "Arxiv260405938.noncentered_L3_blowup_three_dim",
+    "Arxiv260405938.cubicWave3D_global_smooth_cauchy",
+    "Arxiv260405938.cubicWave3D_daPrato_debussche_global",
+    "Arxiv260405938.fractionalWave1D_subcritical_global",
+    "Arxiv260405938.fractionalSinePropagator_uniform_L1_and_holder",
+    "Arxiv260405938.fractionalWave1D_all_beta_local_holder",
+    "Arxiv260405938.conjecture_1_5_infiniteVariance_3d_global",
+    "Arxiv260405938.conjecture_1_5_heavyTail_3d_global",
+    "Arxiv260405938.studentT3_conjecture_1_5_global",
+    "Arxiv260405938.burq_tzvetkov_general_Hs_finiteVariance_global",
+    "Arxiv260405938.uniform_moment_iff_finite_variance_3d",
+    "Arxiv260405938.conjecture_1_7_subcritical_1d_global",
+    "Arxiv260405938.conjecture_1_7_supercritical_and_all_beta_1d_local",
+    "Arxiv260405938.studentT3_conjecture_1_7_1d"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}

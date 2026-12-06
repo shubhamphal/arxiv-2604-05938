@@ -1,0 +1,699 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{array,booktabs,longtable}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\usepackage{xurl}
+
+\newcommand{\stmtname}{}
+\newcommand{\stmtnote}{}
+\newtheoremstyle{namedit}{\topsep}{\topsep}{\itshape}{}{\bfseries}{.}{0.5em}{\stmtname\ifx\stmtnote\empty\else\ \textnormal{(\stmtnote)}\fi}
+\newtheoremstyle{namedrm}{\topsep}{\topsep}{\normalfont}{}{\bfseries}{.}{0.5em}{\stmtname\ifx\stmtnote\empty\else\ \textnormal{(\stmtnote)}\fi}
+\theoremstyle{namedit}
+\newtheorem*{namedstmtinner}{\stmtname}
+\newenvironment{namedstmt}[2][]{\renewcommand{\stmtname}{#2}\def\stmtnote{#1}\begin{namedstmtinner}}{\end{namedstmtinner}}
+\theoremstyle{namedrm}
+\newtheorem*{namedrmkinner}{\stmtname}
+\newenvironment{namedrmk}[2][]{\renewcommand{\stmtname}{#2}\def\stmtnote{#1}\begin{namedrmkinner}}{\end{namedrmkinner}}
+
+\emergencystretch=3em
+\raggedbottom
+\allowdisplaybreaks[2]
+
+\title[Heavy-Tailed Probabilistic Well-Posedness for Nonlinear Waves]{Heavy-Tailed Probabilistic Well-Posedness and Sharp Critical Moments for Periodic Cubic and Fractional Nonlinear Wave Equations}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 35L71, 35R60; Secondary 60G50, 42A61, 35R11}
+\keywords{Probabilistic well-posedness, cubic defocusing nonlinear wave equation, fractional nonlinear wave equation, heavy-tailed random Fourier series, infinite-variance phase transition, Da Prato--Debussche decomposition, periodic fractional wave propagator, formal verification}
+
+\begin{document}
+
+\begin{abstract}
+We study the periodic fractional cubic defocusing nonlinear wave equation $\partial_t^2 u + D_x^{2\beta} u + u^3 = 0$ on $\mathbb{T}^d = (\mathbb{R}/\mathbb{Z})^d$ with random Fourier initial data of negative distance to the scaling-critical Sobolev regularity $s_c = d/2 - \beta$ whose independent real Fourier coordinates follow a heavy-tailed Borel probability law $\theta$ on $\mathbb{R}$. Motivated by a recent numerical investigation of the one-dimensional fractional equation with Student distributions, Wandrille Ruffenach and Nikolay Tzvetkov conjectured that sub-Gaussianity of $\theta$ can be replaced by the sole hypothesis that $\theta$ is centered with finite variance both for global probabilistic well-posedness of the three-dimensional cubic wave equation $(\beta = 1)$ across $\alpha \in (3/2, 2)$ and $s \in (0, \alpha - 3/2)$, and for global (respectively local) probabilistic well-posedness of the one-dimensional fractional cubic wave equation across $\beta \in (1/4, 1/2)$ (respectively $\beta \in (0, 1/4)$), $\alpha \in (1/2, 1 - \beta)$, and $s \in (0, \alpha - 1/2)$, and further asked how many moments of $\theta$ are needed and whether global well-posedness survives heavy-tailed energy fluctuations. We prove the three-dimensional global conjecture unconditionally, extend global probabilistic well-posedness to arbitrary deterministic Sobolev data in $H^s(\mathbb{T}^3) \times H^{s-1}(\mathbb{T}^3)$ $(s > 0)$ randomized by any centered finite-variance law, and establish the one-dimensional fractional conjecture globally for all $\beta \in [1/3, 1/2)$ and locally for all $\beta \in (0, 1/2)$, including the entire energy-supercritical range $0 < \beta < 1/4$ and the energy-critical point $\beta = 1/4$, via a uniform periodic $L^1(\mathbb{T})$ bound of order $|t|$ on the fractional sine kernel for every $\beta \in (0, 1)$. Moreover, we uncover a sharp infinite-variance threshold $p_*(\alpha, s, d) = d/(\alpha - s) < 2$: every centered law with finite absolute $p$-th moment for some $p \in (p_*(\alpha, s, d), 2]$ yields almost sure convergence, whereas at $p = p_*(\alpha, s, d)$ the symmetric Pareto law has all lower moments finite yet forces almost sure divergence of the truncated Sobolev norms, making finite variance $p \ge 2$ necessary and sufficient uniformly over $(\alpha, s)$. All theorems are formally verified in Lean 4 with Mathlib from standard foundational axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+
+\subsection{Problem setting and source conjectures}
+
+Consider the Cauchy problem for the defocusing cubic fractional nonlinear wave equation on the flat unit torus $\mathbb{T}^d = (\mathbb{R}/\mathbb{Z})^d$ $(d \ge 1, \beta > 0)$,
+
+\begin{equation}\tag{1.1}
+\partial_t^2 u + D_x^{2\beta} u + u^3 = 0, \qquad (u(0), \partial_t u(0)) = (u_0, v_0),
+\end{equation}
+where $D_x = \sqrt{-\Delta}$ is the periodic Fourier multiplier acting on $v(x) = \sum_{n \in \mathbb{Z}^d} \widehat{v}_n e^{2\pi i n \cdot x}$, with $\widehat{v}_n = \int_{[0, 1)^d} v(x) e^{-2\pi i n \cdot x}\,dx$, by $\widehat{(D_x^{2\beta} v)}_n = |2\pi n|^{2\beta} \widehat{v}_n$ (vanishing at $n = 0$). Writing $\langle n \rangle = \sqrt{(2\pi |n|)^2 + 1}$ for the Japanese bracket on $\mathbb{Z}^d$, we endow the real-valued periodic Sobolev space $H^s(\mathbb{T}^d)$ with the norm $\|v\|_{H^s(\mathbb{T}^d)} = (\sum_{n \in \mathbb{Z}^d} \langle n \rangle^{2s} |\widehat{v}_n|^2)^{1/2}$ and denote the associated wave phase space by $\mathcal{H}_{s, \beta}(\mathbb{T}^d) = H^s(\mathbb{T}^d) \times H^{s - \beta}(\mathbb{T}^d)$ with norm $\|(u, v)\|_{\mathcal{H}_{s, \beta}(\mathbb{T}^d)} = \|u\|_{H^s(\mathbb{T}^d)} + \|v\|_{H^{s - \beta}(\mathbb{T}^d)}$; see \cite[Sec.~1, p.~1]{RT26} and \cite{Tao06}. Smooth solutions of (1.1) formally conserve the positive-definite Hamiltonian
+
+\begin{equation}\tag{1.2}
+E_\beta(u, \partial_t u) = \frac{1}{2} \int_{\mathbb{T}^d} (\partial_t u)^2\,dx + \frac{1}{2} \int_{\mathbb{T}^d} (D_x^\beta u)^2\,dx + \frac{1}{4} \int_{\mathbb{T}^d} u^4\,dx,
+\end{equation}
+while on $\mathbb{R}^d$ the rescaling $u_\lambda(t, x) = \lambda^\beta u(\lambda^\beta t, \lambda x)$ leaves (1.1) and the homogeneous $\dot{H}^{s_c} \times \dot{H}^{s_c - \beta}$ norm invariant at the scaling-critical regularity
+
+\begin{equation}\tag{1.3}
+s_c(d, \beta) = \frac{d}{2} - \beta, \qquad \beta_c(d) = \frac{d}{4},
+\end{equation}
+separating the energy-subcritical regime $\beta > d/4$ $(s_c < \beta)$, the energy-critical point $\beta = d/4$ $(s_c = \beta)$, and the energy-supercritical regime $0 < \beta < d/4$ $(s_c > \beta)$ \cite[eqs.~(1)--(3), p.~1]{RT26}.
+
+For the classical three-dimensional cubic wave equation $(d = 3, \beta = 1)$, where $s_c = 1/2 < 1$, Lebeau \cite{Leb05} discovered strong deterministic ill-posedness (norm inflation and loss of regularity) below $s_c$, in particular throughout $s \in (0, 1/2)$; see also \cite{Tzv19} and \cite[Thm.~1.1--1.2, p.~3]{RT26}. Following the probabilistic Cauchy theory initiated by Burq and Tzvetkov \cite{BT08a,BT08b} and finalized globally for the three-dimensional periodic cubic defocusing wave equation in \cite[Thm.~1]{BT14} (reported as \cite[Thm.~1.3, p.~4]{RT26}), one considers random Fourier initial data of the form
+
+\begin{equation}\tag{1.4}
+u_0^\omega(x) = \sum_{n \in \mathbb{Z}^d} \frac{g_\omega(n)}{\langle n \rangle^\alpha} e^{2\pi i n \cdot x}, \qquad v_0^\omega(x) = \sum_{n \in \mathbb{Z}^d} \frac{h_\omega(n)}{\langle n \rangle^{\alpha - \beta}} e^{2\pi i n \cdot x},
+\end{equation}
+together with their Euclidean-ball Fourier truncations at frequency $N \ge 1$,
+
+\begin{equation}\tag{1.5}
+u_{0, N}^\omega(x) = \sum_{|n| \le N} \frac{g_\omega(n)}{\langle n \rangle^\alpha} e^{2\pi i n \cdot x}, \qquad v_{0, N}^\omega(x) = \sum_{|n| \le N} \frac{h_\omega(n)}{\langle n \rangle^{\alpha - \beta}} e^{2\pi i n \cdot x},
+\end{equation}
+where $(g_\omega, h_\omega)$ is Hermitian-symmetric on $\mathbb{Z}^d$ ($\overline{g_\omega(n)} = g_\omega(-n)$ and $\overline{h_\omega(n)} = h_\omega(-n)$, enforcing real-valuedness), the real zero modes $(g_\omega(0), h_\omega(0))$ and all real and imaginary parts $(\mathrm{Re}\,g_\omega(n), \allowbreak \mathrm{Im}\,g_\omega(n), \allowbreak \mathrm{Re}\,h_\omega(n), \allowbreak \mathrm{Im}\,h_\omega(n))$ over a strict lexicographic half-lattice $\mathbb{Z}_+^d$ (with $\mathbb{Z}^d = \{0\} \sqcup \mathbb{Z}_+^d \sqcup (-\mathbb{Z}_+^d)$) are mutually independent on a probability space $(\Omega, \mathcal{F}, \mu)$ and identically distributed according to a single Borel probability measure $\theta$ on $\mathbb{R}$; see \cite[eqs.~(5), (7), pp.~3--4; eqs.~(8)--(9), p.~5]{RT26}. When $\alpha \in (d/2, d/2 + \beta)$ and $\theta$ has finite non-zero variance, $(u_0^\omega, v_0^\omega)$ belongs almost surely to $\mathcal{H}_{s, \beta}(\mathbb{T}^d)$ for every $s \in (0, \alpha - d/2)$ (and fails to lie in $H^{\alpha - d/2}(\mathbb{T}^d)$), which lies strictly in the supercritical range $s < d/2 - \beta = s_c$. In \cite{BT14} and \cite[Thm.~1.3, p.~4]{RT26}, $\theta$ is assumed sub-Gaussian \cite[eq.~(6), p.~3]{RT26}: there exists $c > 0$ such that
+
+\begin{equation}\tag{1.6}
+\int_{\mathbb{R}} e^{\gamma x}\,d\theta(x) \le e^{c \gamma^2} \qquad \text{for all } \gamma \in \mathbb{R},
+\end{equation}
+which entails centering $\int_{\mathbb{R}} x\,d\theta(x) = 0$ and Gaussian exponential tails.
+
+In \emph{Numerical study of probabilistic well-posedness of one dimensional fractional nonlinear wave equations} \cite{RT26}, Wandrille Ruffenach and Nikolay Tzvetkov investigated (1.1) numerically in dimension $d = 1$ with $\beta \in (0, 1/2)$, comparing standard Gaussian coefficients against the heavy-tailed, unit-variance rescaled three-degree-of-freedom Student law \cite[eq.~(12), p.~6]{RT26}
+
+\begin{equation}\tag{1.7}
+d\theta_s(x) = \frac{2}{\pi (1 + x^2)^2}\,dx,
+\end{equation}
+at both energy-subcritical ($\beta = 1/3 > 1/4$) and energy-supercritical ($\beta = 1/8 < 1/4$) dispersions with $\alpha = 3/5$, $s = (\alpha - 1/2)/3 = 1/30$, and sampling times $t_s = 10^{-2}$ \cite[Sec.~2.3--2.4, pp.~10--13]{RT26}. Observing persistence of probabilistic convergence when (1.6) fails (alongside topological pathological sets in the spirit of \cite{ST20a}, \cite[Thm.~1.6, p.~4]{RT26}), they formulated two named open conjectures and two accompanying moment and globalization questions:
+
+\begin{itemize}[leftmargin=1.6em]
+\item \textbf{Conjecture~1.5 of \cite[Sec.~1.2, p.~4]{RT26}.} For $(d, \beta) = (3, 1)$, $\alpha \in (3/2, 2)$, and $s \in (0, \alpha - 3/2)$, if $\theta$ is merely centered with finite variance (without assuming (1.6)), then on a full-measure event $\Sigma \subseteq \Omega$ the global smooth solutions $(u_N^\omega)_{N \ge 1}$ of $(\partial_t^2 - \Delta) u + u^3 = 0$ on $\mathbb{R} \times \mathbb{T}^3$ with initial data (1.5) converge in $C^0(\mathbb{R}, H^s(\mathbb{T}^3))$ to a unique distributional limit satisfying $(\partial_t^2 - \Delta) u + u^3 = 0$.
+\item \textbf{Conjecture~1.7 of \cite[Sec.~1.2.2, p.~5]{RT26}.} For $d = 1$, $\beta \in (0, 1/2)$, $\alpha \in (1/2, 1 - \beta)$, $s \in (0, \alpha - 1/2)$, and $\theta$ centered with finite variance, almost surely the sequence $(u_N^\omega)_{N \ge 1}$ of solutions of (1.1) on $\mathbb{T}$ with truncated data (1.5) converges (i) in $C^0(\mathbb{R}, H^s(\mathbb{T}))$ when $\beta > \beta_c = 1/4$ (energy-subcritical), and (ii) in $C^0([0, T], H^s(\mathbb{T}))$ (symmetrically $C^0([-T, T], H^s(\mathbb{T}))$) for some random lifespan $T = T(\omega) > 0$ when $\beta < \beta_c = 1/4$ (energy-supercritical).
+\item \textbf{Questions 1 and 2 of \cite[Sec.~3, p.~18]{RT26}.} First, how many moments of $\theta$ are actually required for probabilistic well-posedness, and in particular are any moments beyond the second needed. Second, does the global-in-time conclusion in three dimensions persist outside the sub-Gaussian class (1.6), when the truncated initial energies are heavy-tailed.
+\end{itemize}
+
+
+\subsection{Main results}
+
+We resolve Conjecture~1.5 of \cite[Sec.~1.2, p.~4]{RT26} and Question~2 of \cite[Sec.~3, p.~18]{RT26} completely and unconditionally; we resolve Conjecture~1.7 of \cite[Sec.~1.2.2, p.~5]{RT26} globally throughout $\beta \in [1/3, 1/2)$ (Item~1 for $\beta \ge 1/3$, including the simulation parameter $\beta = 1/3$) and locally throughout the entire dispersion range $\beta \in (0, 1/2)$ (resolving Item~2 in full across all $0 < \beta < 1/4$, including the simulation parameter $\beta = 1/8$, as well as the energy-critical point $\beta = 1/4$, where even the Gaussian result was not previously recorded in \cite{RT26}); and we resolve Question~1 of \cite[Sec.~3, p.~18]{RT26} by exhibiting an exact infinite-variance phase transition at the critical moment exponent
+
+\begin{equation}\tag{1.8}
+p_*(\alpha, s, d) = \frac{d}{\alpha - s}.
+\end{equation}
+When $\alpha \in (d/2, d/2 + \beta)$ with $0 < \beta < d/2$ and $s \in (0, \alpha - d/2)$, this exponent satisfies the strict inequalities
+
+\begin{equation}\tag{1.9}
+1 < \frac{2d}{d + 2\beta} < \frac{d}{\alpha} < p_*(\alpha, s, d) < 2,
+\end{equation}
+so probabilistic well-posedness at fixed $(\alpha, s)$ not only requires no moments above the second, it holds well inside the infinite-variance regime $\int_{\mathbb{R}} x^2\,d\theta(x) = +\infty$ down to $p_*(\alpha, s, d)$ and breaks down sharply at $p = p_*(\alpha, s, d)$.
+
+
+\begin{namedstmt}[{Heavy-tailed space-time free fractional waves and general $H^s$ randomization}]{Theorem 1.1}
+(a) Let $d \ge 1$, $\beta > 0$, $\alpha > d/2$, $p \in [1, 2]$ with $d/\alpha < p$, $s \in (0, \alpha - d/p)$, $\eta \in (0, \min(1, \alpha - d/p))$, and $\delta > 0$. Let $\theta$ be a centered Borel probability measure on $\mathbb{R}$ with $\int_{\mathbb{R}} |x|^p\,d\theta(x) < \infty$, and let $(g, h)$ be Hermitian-symmetric i.i.d. Fourier data on $\mathbb{Z}^d$ with single-coordinate law $\theta$. Write
+\begin{equation}\tag{1.10}
+u_{\mathrm{lin}, N}^\omega(t, x) = \sum_{|n| \le N} \left(\cos(|2\pi n|^\beta t) \frac{g_\omega(n)}{\langle n \rangle^\alpha} + \sigma_\beta(t, n) \frac{h_\omega(n)}{\langle n \rangle^{\alpha - \beta}}\right) e^{2\pi i n \cdot x},
+\end{equation}
+where $\sigma_\beta(t, 0) = t$ and $\sigma_\beta(t, n) = \sin(|2\pi n|^\beta t)/|2\pi n|^\beta$ for $n \ne 0$. Then there exists a measurable event $E \subseteq \Omega$ with $\mu(E^c) = 0$ such that for every $\omega \in E$ there is a jointly continuous field $u_{\mathrm{lin}}^\omega : \mathbb{R} \times \mathbb{R}^d \to \mathbb{R}$ belonging to $C^0(\mathbb{R}, H^s(\mathbb{T}^d))$ with $u_{\mathrm{lin}}^\omega(t) \in C^{0, \eta}(\mathbb{T}^d) \cap H^s(\mathbb{T}^d)$ for every $t \in \mathbb{R}$, such that as $N \to \infty$ (over the full sequence $N \in \mathbb{N}$), $u_{\mathrm{lin}, N}^\omega \to u_{\mathrm{lin}}^\omega$ uniformly on $[-T, T]$ in both $C^{0, \eta}(\mathbb{T}^d)$ (hence in $L^\infty(\mathbb{T}^d)$) and $H^s(\mathbb{T}^d)$ for every $T > 0$, $(\partial_t u_{\mathrm{lin}, N}^\omega)_{N \ge 1}$ is uniformly Cauchy on $[-T, T]$ in $H^{s - \beta}(\mathbb{T}^d)$, and there exists $C(\omega) > 0$ such that for all $t \in \mathbb{R}$,
+\begin{equation}\tag{1.11}
+\left\|u_{\mathrm{lin}}^\omega(t) - \mathrm{Re}\,g_\omega(0) - t\,\mathrm{Re}\,h_\omega(0)\right\|_{C^{0, \eta}(\mathbb{T}^d)} \le C(\omega)\,(1 + |t|)^\delta.
+\end{equation}
+
+(b) Let $d \ge 1$, $\beta > 0$, $s > 0$, and let $(c_0, c_1)$ be any deterministic Hermitian coefficient pair on $\mathbb{Z}^d$ satisfying $\sum_{n \in \mathbb{Z}^d} \langle n \rangle^{2s} |c_0(n)|^2 < \infty$ and $\sum_{n \in \mathbb{Z}^d} \langle n \rangle^{2(s - \beta)} |c_1(n)|^2 < \infty$ (including arbitrary sparse or lacunary data). For any centered finite-variance law $\theta$, almost surely the randomized truncated free waves $u_{\mathrm{rand}, N}^\omega$ converge uniformly on every $[-T, T]$ in both $L^\infty(\mathbb{T}^d)$ and $H^s(\mathbb{T}^d)$ to a jointly continuous periodic limit in $C^0(\mathbb{R}, H^s(\mathbb{T}^d))$.
+\end{namedstmt}
+
+
+\begin{namedstmt}[{Unconditional global resolution of Conjecture~1.5 and infinite-variance extension}]{Theorem 1.2}
+Let $\alpha \in (3/2, 2)$, $s \in (0, \alpha - 3/2)$, and $p \in (p_*(\alpha, s, 3), 2]$, where $p_*(\alpha, s, 3) = 3/(\alpha - s) \in (6/5, 2)$. Let $\theta$ be any centered Borel probability measure on $\mathbb{R}$ with $\int_{\mathbb{R}} |x|^p\,d\theta(x) < \infty$ -- in particular, any centered finite-variance law $\theta$ ($p = 2$, Conjecture~1.5 of \cite[p.~4]{RT26}), such as the non-sub-Gaussian unit-variance Student law $\theta_s$ in (1.7), or any symmetric Pareto law $\theta_q$ with $q \in (p_*(\alpha, s, 3), 2]$ and infinite variance. For any probability space $(\Omega, \mathcal{F}, \mu)$ and Hermitian i.i.d. data $(g, h)$ on $\mathbb{Z}^3$ with law $\theta$, there exists a measurable event $E \subseteq \Omega$ with $\mu(E^c) = 0$ such that for every $\omega \in E$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every integer $N \ge 1$, the smooth Cauchy problem $(\partial_t^2 - \Delta) u_N^\omega + (u_N^\omega)^3 = 0$ on $\mathbb{R} \times \mathbb{T}^3$ with initial data $(u_{0, N}^\omega, v_{0, N}^\omega)$ admits a unique global $C^\infty$ spatially periodic solution $u_N^\omega$.
+\item There exist $u^\omega, u_{\mathrm{lin}}^\omega \in C^0(\mathbb{R}, H^s(\mathbb{T}^3))$ with $u_N^\omega \to u^\omega$ and $u_{\mathrm{lin}, N}^\omega \to u_{\mathrm{lin}}^\omega$ in $L^\infty([-T, T], \allowbreak H^s(\mathbb{T}^3))$ for every $T > 0$, while the nonlinear remainder $w_N^\omega = u_N^\omega - u_{\mathrm{lin}, N}^\omega$ converges in $L^\infty([-T, T], H^1(\mathbb{T}^3))$ to $w^\omega = u^\omega - u_{\mathrm{lin}}^\omega$ lying in the zero-data finite-energy class $C^0(\mathbb{R}, H^1(\mathbb{T}^3)) \cap C^1(\mathbb{R}, L^2(\mathbb{T}^3))$.
+\item The limit $u^\omega$ is a global distributional solution of $(\partial_t^2 - \Delta) u^\omega + (u^\omega)^3 = 0$ against all test functions in $C_c^\infty(\mathbb{R} \times \mathbb{T}^3)$, and is unique in the affine energy class $u_{\mathrm{lin}}^\omega + (C^0(\mathbb{R}, H^1(\mathbb{T}^3)) \cap C^1(\mathbb{R}, L^2(\mathbb{T}^3)))$: any global distributional solution $u'$ with $u' - u_{\mathrm{lin}}^\omega$ in the zero-data energy class satisfies $u'(t) = u^\omega(t)$ almost everywhere on $\mathbb{T}^3$ for every $t \in \mathbb{R}$.
+\end{enumerate}
+The exact same global existence, $C^0(\mathbb{R}, H^s(\mathbb{T}^3))$ approximation, and distributional uniqueness conclusion holds for the randomized truncations of any deterministic pair $(c_0, c_1) \in H^s(\mathbb{T}^3) \times H^{s - 1}(\mathbb{T}^3)$ $(s > 0)$ under any centered finite-variance law $\theta$, removing the sub-Gaussianity hypothesis from \cite[Thm.~1]{BT14} across the entire range $s > 0$.
+\end{namedstmt}
+
+
+\begin{namedstmt}[{Uniform periodic fractional sine propagator and 1D fractional cubic NLW -- Conjecture~1.7 subcritical, critical, and supercritical}]{Theorem 1.3}
+(a) For every $\beta \in (0, 1)$ there exists a constant $C_\beta > 0$ such that for every $t \in \mathbb{R}$ the one-dimensional periodic fractional sine propagator $\mathcal{S}_\beta(t) = \sin(t D_x^\beta)/D_x^\beta$ is represented on $\mathbb{T}$ by convolution with a periodic kernel $K_{\beta, t} \in L^1(\mathbb{T})$ having Fourier coefficients $\widehat{(K_{\beta, t})}_n = \sigma_\beta(t, n)$ and satisfying the scale-invariant bound
+\begin{equation}\tag{1.12}
+\int_{[0, 1)} |K_{\beta, t}(x)|\,dx \le C_\beta |t|.
+\end{equation}
+Consequently, for every smooth or Wiener-algebra periodic function $F$ and every $\eta \in (0, 1]$, $\|\mathcal{S}_\beta(t) F\|_{L^\infty(\mathbb{T})} \le C_\beta |t|\,\|F\|_{L^\infty(\mathbb{T})}$ and $\|\mathcal{S}_\beta(t) F\|_{C^{0, \eta}(\mathbb{T})} \le C_\beta |t|\,\|F\|_{C^{0, \eta}(\mathbb{T})}$.
+
+(b) (Global energy-subcritical regime $\beta \in [1/3, 1/2)$, Conjecture~1.7 Item~1 for $\beta \ge 1/3$.) For every $\beta \in [1/3, 1/2)$, $\alpha \in (1/2, 1 - \beta)$, $s \in (0, \alpha - 1/2)$, $p \in (p_*(\alpha, s, 1), 2]$ (including $p = 2$, finite variance), and centered law $\theta$ with $\int_{\mathbb{R}} |x|^p\,d\theta(x) < \infty$, almost surely each truncated problem (1.1) on $\mathbb{R} \times \mathbb{T}$ has a unique global smooth periodic solution $u_N^\omega$ $(N \ge 1)$, and $u_N^\omega \to u^\omega$ uniformly on every $[-T, T]$ in $H^s(\mathbb{T})$ (with $u_N^\omega - u_{\mathrm{lin}, N}^\omega \to w^\omega$ in $H^\beta(\mathbb{T})$) to the unique global distributional solution in $u_{\mathrm{lin}}^\omega + (C^0_{\mathrm{loc}}(\mathbb{R}, H^\beta(\mathbb{T})) \cap C^1_{\mathrm{loc}}(\mathbb{R}, L^2(\mathbb{T})))$.
+
+(c) (Local energy-supercritical, critical, and full dispersion range $\beta \in (0, 1/2)$, resolving Conjecture~1.7 Item~2 in full.) For every $\beta \in (0, 1/2)$ -- in particular every $0 < \beta < 1/4$ and $\beta = 1/4$ -- every $\alpha \in (1/2, 1 - \beta)$, $s \in (0, \alpha - 1/2)$, $p \in (p_*(\alpha, s, 1), 2]$ (including $p = 2$, finite variance), $\eta \in (s, \min(1, \alpha - 1/p))$, and centered law $\theta$ with $\int_{\mathbb{R}} |x|^p\,d\theta(x) < \infty$, almost surely there exists a random lifespan $T_\omega \in (0, 1]$ such that every truncated problem $(N \ge 1)$ admits a unique smooth spatially periodic solution $u_N^\omega$ on $[-T_\omega, T_\omega] \times \mathbb{T}$, $u_N^\omega \to u^\omega$ uniformly on $[-T_\omega, T_\omega]$ in both $C^{0, \eta}(\mathbb{T})$ and $H^s(\mathbb{T})$, the nonlinear remainder $w_N^\omega = u_N^\omega - u_{\mathrm{lin}, N}^\omega$ gains a full $+\beta$ derivative by converging uniformly on $[-T_\omega, T_\omega]$ in $H^{s + \beta}(\mathbb{T})$ to $w^\omega \in C^0([-T_\omega, T_\omega], C^{0, \eta}(\mathbb{T}) \cap H^{s + \beta}(\mathbb{T}))$, and $u^\omega$ satisfies (1.1) distributionally on $(-T_\omega, T_\omega) \times \mathbb{T}$ and is the unique distributional solution whose remainder $u' - u_{\mathrm{lin}}^\omega$ lies in the zero-data fractional energy class bounded in $L^\infty([-T_\omega, T_\omega] \times \mathbb{T})$. Parts (b) and (c) instantiate non-vacuously to the Student law $\theta_s$ in (1.7) at the numerical benchmark parameters $(\beta, \alpha, s) = (1/3, 3/5, 1/30)$ and $(\beta, \alpha, s) = (1/8, 3/5, 1/30)$ of \cite[Sec.~2.3--2.4, pp.~10--13]{RT26}, where $p_*(3/5, 1/30, 1) = 30/17 < 2$.
+\end{namedstmt}
+
+
+\begin{namedstmt}[{Sharpness of $p_*(\alpha, s, d)$, uniform characterization of finite variance, and necessity of centering}]{Theorem 1.4}
+(a) For every $d \ge 1$, $\alpha > d/2$, and $s \in (0, \alpha - d/2)$ with $\alpha - s < d$, the critical exponent $p_* = p_*(\alpha, s, d) = d/(\alpha - s)$ lies strictly in $(1, 2)$. The symmetric Pareto law $d\theta_{p_*}(y) = (p_*/2) |y|^{-(1 + p_*)} \mathbf{1}_{|y| \ge 1}\,dy$ is centered and satisfies $\int_{\mathbb{R}} |y|^q\,d\theta_{p_*}(y) < \infty$ if and only if $q < p_*$ ($q \ge 0$), yet for any Hermitian i.i.d. data $(g, h)$ with law $\theta_{p_*}$, almost surely for every $M > 0$ and $N_0 \in \mathbb{N}$ there exists $N \ge \max(N_0, 1)$ with
+\begin{equation}\tag{1.13}
+\|u_{0, N}^\omega - u_{0, N - 1}^\omega\|_{H^s(\mathbb{T}^d)} > M \qquad \text{and} \qquad \|u_{0, N}^\omega\|_{H^s(\mathbb{T}^d)} > M.
+\end{equation}
+
+(b) Consequently, for $p \ge 1$, the condition that every centered probability measure $\theta$ with $\int_{\mathbb{R}} |x|^p\,d\theta(x) < \infty$ yields almost sure three-dimensional global convergence (as in Theorem~1.2) across all $\alpha \in (3/2, 2)$ and $s \in (0, \alpha - 3/2)$ holds if and only if $p \ge 2$ (as $p_*(\alpha, s, 3) = 3/(\alpha - s) \uparrow 2$ when $\alpha - s \downarrow 3/2$).
+
+(c) Centering is likewise indispensable: for any finite-variance probability measure $\theta$ with $\mu_0 = \int_{\mathbb{R}} x\,d\theta(x) \ne 0$ and any $\alpha \in (3/2, 2)$, almost surely $\|u_{0, N}^\omega\|_{L^3(\mathbb{T}^3)} \to +\infty$ as $N \to \infty$ (at rate at least $c |\mu_0| N^{2 - \alpha}$), so the initial cubic nonlinearity $(u_{0, N}^\omega)^3$ fails even to remain bounded in $L^1(\mathbb{T}^3)$.
+\end{namedstmt}
+
+
+\subsection{Relation to prior literature and proof overview}
+
+The deterministic-plus-random splitting $u = u_{\mathrm{lin}}^\omega + w$, in which one feeds almost sure $L^r$ or $L^\infty$ regularity of the free evolution into a deterministic nonlinear equation for $w$ with zero initial data, goes back to Da Prato and Debussche \cite{DPD03} in parabolic stochastic quantization and to Burq and Tzvetkov \cite{BT08a,BT08b,BT14} for supercritical nonlinear wave equations; see also Colliander and Oh \cite{CO12}, B\'enyi, Oh, and Pocovnicu \cite{BOP15}, Oh and Pocovnicu \cite{OP16}, Tzvetkov \cite{Tzv19}, and Sun and Tzvetkov \cite{ST20b,ST20c} for further developments on dispersive equations and fractional models. In \cite{BT14} (cf. \cite[Remark~1.4, p.~4]{RT26}), sub-Gaussianity (1.6) enters strictly through the probabilistic step -- yielding Gaussian large-deviation tails for space-time $L^\infty$ norms of the truncated free waves -- whereas the globalization and stability of the nonlinear remainder $w$ on $\mathbb{R} \times \mathbb{T}^3$ rely purely on the positive-definite defocusing Hamiltonian (1.2) and the critical embedding $H^1(\mathbb{T}^3) \hookrightarrow L^6(\mathbb{T}^3)$. As a consequence, heavy tails in the energy of the truncated random data do not obstruct pathwise globalization once $(u_{\mathrm{lin}, N}^\omega)_{N \ge 1}$ converges uniformly on every compact space-time slab $[-T, T] \times \mathbb{T}^3$: only the random size of $\sup_{|t| \le T} \|u_{\mathrm{lin}}^\omega(t)\|_{L^\infty(\mathbb{T}^3)}$ becomes heavy-tailed across $\Omega$, losing the stretched-exponential measure bounds of \cite{BT14} while preserving a full-measure event $\mu(E^c) = 0$ on which every realization globalizes.
+
+On the probabilistic side, sub-Gaussian and Gaussian random Fourier series have a classical literature rooted in Salem and Zygmund \cite{SZ54}, Kahane \cite{Kah85}, Marcus and Pisier \cite{MP81}, and Ayache and Tzvetkov \cite{AT08}, while sample continuity of one-dimensional heavy-tailed and domain-of-attraction random Fourier series was investigated by Cuzick and Lai \cite{CL80}, and Banach-space Rademacher symmetrization together with moment inequalities for sums of independent centered random variables are developed in Rosenthal \cite{Ros70} and Ledoux and Talagrand \cite[Lemma~6.3]{LT91}. Candidly, for $p \in (1, 2]$, the sample-path regularity of the free wave in Theorem~1.1(a) can be viewed as complementing the classical symmetrization plus conditional-Khintchine philosophy of \cite{Kah85,LT91,MP81}: if $(\varepsilon_n)$ is an independent Rademacher sequence, conditioning on the heavy-tailed amplitudes reduces a centered sum to a sub-Gaussian Rademacher series provided $\sum_{n \in \mathbb{Z}^d} \langle n \rangle^{-2(\alpha - \eta)} |X_n(\omega)|^2 < \infty$ almost surely, which by a Marcinkiewicz--Zygmund truncation holds precisely when $2(\alpha - \eta) > 2d/p$, that is, $\eta < \alpha - d/p$. Rather than importing Banach-space symmetrization or Dudley entropy integrals, we implement a completely direct, self-contained three-part frequency-dependent truncation at threshold $L_n = \langle n \rangle^{d/p}$ (and $L_n = |c(n)|^{-1} \langle n \rangle^{-s/2}$ for general lacunary $H^s$ data in Theorem~1.1(b)):
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \textbf{Stationary giant spikes.} By Tonelli layer-cake summation (avoiding the logarithmic divergence that a naive Markov bound $\sum_n L_n^{-p} = \sum_n \langle n \rangle^{-d} = \infty$ would incur), $\sum_{n \in \mathbb{Z}_+^d} \theta(\{|x| > \langle n \rangle^{d/p}\}) \le C_d \int_{\mathbb{R}} |x|^p\,d\theta(x) < \infty$. First Borel--Cantelli implies that almost surely only finitely many coordinates exceed $L_n$, so the spike part of $u_{\mathrm{lin}, N}^\omega$ is eventually independent of $N$ -- a smooth trigonometric polynomial whose non-zero modes remain uniformly bounded in $C^{0, \eta}(\mathbb{T}^d)$ for all $t \in \mathbb{R}$.
+\item \textbf{Deterministic Wiener drift.} Restoring mean zero after asymmetric tails introduces a deterministic drift $|m_n| = |\int_{|x| > L_n} x\,d\theta(x)| \le L_n^{1 - p} \int_{\mathbb{R}} |x|^p\,d\theta(x) = \langle n \rangle^{d/p - d} M_p$, whose Fourier series converges absolutely in the Wiener--H\"older space because $d/p - d - \alpha + \eta = -d - (\alpha - d/p - \eta) < -d$.
+\item \textbf{Exact block-multiplicity cancellation on the bulk.} Each truncated centered coordinate $Y_n$ satisfies $|Y_n| \le 2 L_n$ and $\mathbb{E}|Y_n|^r \le 2^r M_p L_n^{r - p}$ for all integers $r \ge 2$ (using $p \le 2 \le r$). In an arbitrary $2m$-th moment expansion over any subset $F$ of a dyadic shell $M \le \langle n \rangle < 2M$ ($\# F \lesssim M^d$, $L \simeq M^{d/p}$), independence and centering kill every singleton fiber, while each non-singleton block of size $r_l \ge 2$ contributes $(M^{-\alpha} L)^{r_l} (M_p L^{-p})$: summing over the fiber produces $\# F \cdot M_p L^{-p} \lesssim M^d \cdot M_p M^{-d} = M_p$, completely independent of $M$, while $\prod_{l=1}^q (M^{-\alpha} L)^{r_l} = M^{-2m(\alpha - d/p)}$ regardless of the partition $(r_1, \dots, r_q)$ \cite{Ros70}. Combining this with an iterated $(d + 1)$-dimensional anisotropic Sobolev inequality on unit time slabs $[k, k + 1] \times [0, 1]^d$ (losing only a fixed polynomial factor $M^{d + \beta + 1}$, including a union bound over all intermediate integer radii $N \in (2^j, 2^{j+1}]$) and choosing $m$ sufficiently large yields almost sure uniform-in-$N$ convergence in $C^{0, \eta}(\mathbb{T}^d)$ together with the global subpolynomial growth bound (1.11). In contrast, the bulk $H^s \times H^{s - \beta}$ Cauchy convergence needs only $m = 1$, since $\sum_n \langle n \rangle^{2(s - \alpha)} \mathbb{E}[Y_n^2] \lesssim \sum_n \langle n \rangle^{-d - 2(\alpha - d/p - s)} < \infty$ with no time loss at all.
+\end{enumerate}
+
+On the deterministic PDE and harmonic-analysis side, two ingredients make the entire proof self-contained from first principles and yield the new one-dimensional fractional theory of Theorem~1.3:
+
+\begin{itemize}[leftmargin=1.6em]
+\item \textbf{Unified critical embedding and Da Prato--Debussche globalization.} For every $d \ge 1$ and $\beta \ge d/3$ -- covering simultaneously $(d, \beta) = (3, 1)$ and $(d, \beta) = (1, \beta)$ for $\beta \in [1/3, 1/2)$ -- we prove $H^\beta(\mathbb{T}^d) \hookrightarrow L^6(\mathbb{T}^d)$ via dyadic frequency ordering and Schur's test, build global $C^\infty$ solutions of the truncated equations by Galerkin approximation plus supercritical Sobolev algebra bootstrapping ($H^2(\mathbb{T}^3)$ in 3D; $H^{2\beta}(\mathbb{T})$ in 1D since $2\beta \ge 2/3 > 1/2$), control $w_N$ globally with zero time derivatives on the forcing via the modified energy $\frac{1}{2}\|\partial_t w\|_2^2 + \frac{1}{2}\|D_x^\beta w\|_2^2 + \frac{1}{2}\|w\|_2^2 + \frac{1}{4}\|w\|_4^4 + 1$, pass to the limit by $L^6$ difference Gr\"onwall estimates, and prove distributional uniqueness directly via single-mode testing and the one-dimensional du Bois--Reymond lemma.
+\item \textbf{Scale-invariant periodic fractional sine kernel and supercritical H\"older fixed point.} When $0 < \beta < 1/3$ in dimension $d = 1$ (and in particular throughout the entire energy-supercritical interval $0 < \beta < 1/4$ of Conjecture~1.7 Item~2, where the energy space $H^\beta(\mathbb{T})$ neither embeds into $L^6(\mathbb{T})$ nor controls the cubic nonlinearity in $L^2(\mathbb{T})$, and even $H^\beta(\mathbb{T}) \hookrightarrow L^4(\mathbb{T})$ ceases to hold for $\beta < 1/4$), the energy-based Da Prato--Debussche scheme fails even locally in time. We circumvent this completely by establishing the uniform periodic $L^1(\mathbb{T})$ estimate (1.12) for the fractional sine kernel $K_{\beta, t}$ across all $\beta \in (0, 1)$: a discrete second-difference Bernstein inequality on $\mathbb{T}$ applied at the stationary-phase spatial scale $L_j^{-1} = z_j / 2^j$ with $z_j = (2\pi 2^j)^\beta |t|$ yields $\|g_j\|_{L^1(\mathbb{T})} \le C_\beta |t| z_j^{-1/2}$ for every high-frequency shell $z_j \ge 1$ (summable for every $\beta > 0$) and, after subtracting the zero-frequency value $t$, $\|h_j\|_{L^1(\mathbb{T})} \le C_\beta |t| z_j^2$ for every low-frequency shell $z_j < 1$. Because convolution with $K_{\beta, t - \tau} \in L^1(\mathbb{T})$ contracts both $L^\infty(\mathbb{T})$ and $C^{0, \eta}(\mathbb{T})$ on short intervals $[-T_\omega, T_\omega]$, the Duhamel fixed point $w^\omega(t) = -\int_0^t \mathcal{S}_\beta(t - \tau)((w^\omega(\tau) + u_{\mathrm{lin}}^\omega(\tau))^3)\,d\tau$ exists and is Lipschitz-stable in $C^0([-T_\omega, T_\omega], C^{0, \eta}(\mathbb{T}))$ for every $\beta \in (0, 1/2)$. Choosing $\eta \in (s, \min(1, \alpha - 1/p))$ and applying the embedding $C^{0, \eta}(\mathbb{T}) \hookrightarrow H^s(\mathbb{T})$ to $(w^\omega + u_{\mathrm{lin}}^\omega)^3$, the Fourier decay $|\sigma_\beta(t - \tau, n)| \lesssim \langle n \rangle^{-\beta}$ promotes $w^\omega$ to $C^0([-T_\omega, T_\omega], H^{s + \beta}(\mathbb{T}))$ and bootstraps every truncated solution $u_N^\omega$ to $C^\infty$ smoothness along the sequence $H^1 \to H^{1 + \beta} \to H^{1 + 2\beta} \to \dots$ with no shrinking of the uniform lifespan $T_\omega$.
+\end{itemize}
+
+
+\begin{namedrmk}[{Remaining open subcritical sub-window in Conjecture~1.7 Item~1}]{Remark 1.5}
+For the one-dimensional fractional equation (1.1) in the intermediate energy-subcritical interval $1/4 < \beta < 1/3$, Theorem~1.3(c) establishes almost sure local probabilistic well-posedness and $+\beta$ nonlinear smoothing (including infinite-variance laws $p > p_*(\alpha, s, 1)$), while Theorem~1.3(b) establishes the full global-in-time assertion of Conjecture~1.7 Item~1 across $1/3 \le \beta < 1/2$. Extending globalization from local to global time on $1/4 < \beta < 1/3$, where $H^\beta(\mathbb{T})$ embeds into $L^4(\mathbb{T})$ (so the Hamiltonian (1.2) is well defined on $H^\beta \times L^2$) but not into $L^6(\mathbb{T})$ (so $(w + u_{\mathrm{lin}}^\omega)^3 \notin L^2(\mathbb{T})$ for a generic energy remainder and dispersive fractional Strichartz or Bourgain $X^{s, b}$ estimates must replace the pure energy difference estimate), remains an interesting open problem.
+\end{namedrmk}
+
+
+\section{Functional Setting, Heavy-Tailed Reference Laws, and Periodic Harmonic Analysis}
+
+
+\subsection{Reference heavy-tailed distributions and product realization}
+
+We work on $\mathbb{R}^d$ identified with $\mathrm{Fin}\,d \to \mathbb{R}$, writing $Q_d = [0, 1)^d$ for the fundamental domain of unit Lebesgue measure and calling $v : \mathbb{R}^d \to \mathbb{R}$ periodic (\texttt{Is\allowbreak{}Periodic}) if $v(x + m) = v(x)$ for all $x \in \mathbb{R}^d$ and $m \in \mathbb{Z}^d$. For $0 < \eta \le 1$, the periodic H\"older space $C^{0, \eta}(\mathbb{T}^d)$ (\texttt{Is\allowbreak{}Holder\allowbreak{}Periodic}) consists of continuous periodic functions equipped with
+
+\begin{equation}\tag{2.1}
+\|v\|_{C^{0, \eta}(\mathbb{T}^d)} = \sup_{x \in \mathbb{R}^d} |v(x)| + \sup_{x \ne y} \frac{|v(x) - v(y)|}{|x - y|^\eta},
+\end{equation}
+where $|x - y| = (\sum_{j=0}^{d-1} (x_j - y_j)^2)^{1/2}$.
+
+
+\begin{namedstmt}[{Properties of the Student $t_3$ and symmetric Pareto laws}]{Proposition 2.1}
+\leavevmode\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item The rescaled Student measure $d\theta_s(x) = \frac{2}{\pi (1 + x^2)^2}\,dx$ is a centered Borel probability measure on $\mathbb{R}$ with unit variance $\int_{\mathbb{R}} x^2\,d\theta_s(x) = 1$, fails the sub-Gaussian condition (1.6), and satisfies $\int_{\mathbb{R}} |x|^p\,d\theta_s(x) < \infty$ (for $p \ge 0$) if and only if $p < 3$.
+\item For every $p > 1$, the symmetric Pareto measure $d\theta_p(y) = \frac{p}{2} |y|^{-(1 + p)} \mathbf{1}_{|y| \ge 1}\,dy$ is a centered Borel probability measure on $\mathbb{R}$ satisfying $\theta_p(\{y \in \mathbb{R} : |y| \ge x\}) = x^{-p}$ for every $x \ge 1$, $\int_{\mathbb{R}} |y|^q\,d\theta_p(y) < \infty$ (for $q \ge 0$) if and only if $q < p$, centered finite $q$-th moment (for $q \ge 1$) if and only if $q < p$, and centered finite variance if and only if $p > 2$.
+\end{enumerate}
+\end{namedstmt}
+
+\begin{proof}
+For $\theta_s$, direct differentiation gives
+\[
+\frac{d}{dx}\left(\frac{1}{\pi}\left(\frac{x}{1 + x^2} + \arctan x\right)\right) = \frac{2}{\pi (1 + x^2)^2}, \qquad \frac{d}{dx}\left(\frac{1}{\pi}\left(\arctan x - \frac{x}{1 + x^2}\right)\right) = \frac{2 x^2}{\pi (1 + x^2)^2}.
+\]
+
+Both primitives tend to $\pm 1/2$ as $x \to \pm\infty$, giving $\theta_s(\mathbb{R}) = 1$ and $\int_{\mathbb{R}} x^2\,d\theta_s(x) = 1$. For $p \ge 0$, the integrand $\frac{2 |x|^p}{\pi (1 + x^2)^2}$ is even, continuous on $[-1, 1]$, and comparable on $(1, \infty)$ to $x^{p - 4}$ via $\frac{1}{2\pi} x^{p - 4} \le \frac{2 x^p}{\pi (1 + x^2)^2} \le \frac{2}{\pi} x^{p - 4}$, hence integrable if and only if $p - 4 < -1$, i.e., $p < 3$. In particular $p = 1$ yields $\int_{\mathbb{R}} |x|\,d\theta_s(x) < \infty$, and oddness yields $\int_{\mathbb{R}} x\,d\theta_s(x) = 0$. If $\theta_s$ were sub-Gaussian, then $e^x$ would be $\theta_s$-integrable at $\gamma = 1$; since $x^3/6 \le e^x$ for all $x \ge 0$, evenness would force $\int_{\mathbb{R}} |x|^3\,d\theta_s(x) < \infty$, contradicting the moment equivalence at $p = 3$.
+
+For $\theta_p$ with $p > 1$ and $x \ge 1$, $\{|y| \ge x\} = (-\infty, -x] \sqcup [x, \infty)$ has measure $2 \int_x^\infty \frac{p}{2} y^{-(1 + p)}\,dy = x^{-p}$; setting $x = 1$ and noting $\theta_p((-1, 1)) = 0$ gives $\theta_p(\mathbb{R}) = 1$. For $q \ge 0$, $|y|^q \frac{p}{2} |y|^{-(1 + p)} = \frac{p}{2} |y|^{q - 1 - p}$ on $\{|y| \ge 1\}$ is integrable if and only if $q - 1 - p < -1$, i.e., $q < p$. Since $p > 1$, taking $q = 1$ yields $\int_{\mathbb{R}} |y|\,d\theta_p(y) < \infty$, oddness gives $\int_{\mathbb{R}} y\,d\theta_p(y) = 0$, and the remaining equivalences follow immediately.
+\end{proof}
+
+
+\begin{namedstmt}[{Half-lattice partition and canonical realization of Hermitian i.i.d. data}]{Lemma 2.2}
+Define $\mathbb{Z}_+^d = \{n \in \mathbb{Z}^d : \exists i \in \{0, \dots, d - 1\},\; n_i > 0 \text{ and } n_j = 0 \text{ for all } j < i\}$. Then $\mathbb{Z}^d$ decomposes disjointly as $\{0\} \sqcup \mathbb{Z}_+^d \sqcup (-\mathbb{Z}_+^d)$. Consequently, for every $d \ge 0$ and every Borel probability measure $\theta$ on $\mathbb{R}$, the countable product space $\Omega = \mathcal{I}_d \to \mathbb{R}$ over $\mathcal{I}_d = \{0, 1\} \sqcup (\mathbb{Z}_+^d \times \{0, 1, 2, 3\})$ equipped with the product probability measure $\mu = \bigotimes_{\iota \in \mathcal{I}_d} \theta$ carries Hermitian-symmetric maps $g, h : \Omega \to \mathbb{Z}^d \to \mathbb{C}$ whose coordinate projections $(g_\omega(0), h_\omega(0)) \in \mathbb{R}^2$ and $(\mathrm{Re}\,g_\omega(n), \mathrm{Im}\,g_\omega(n), \mathrm{Re}\,h_\omega(n), \mathrm{Im}\,h_\omega(n))_{n \in \mathbb{Z}_+^d}$ are mutually independent with marginal law $\theta$.
+\end{namedstmt}
+
+\begin{proof}
+If $n \ne 0$, let $i_0$ be the least index with $n_{i_0} \ne 0$; then $n \in \mathbb{Z}_+^d$ when $n_{i_0} > 0$ and $-n \in \mathbb{Z}_+^d$ when $n_{i_0} < 0$, while $n$ and $-n$ cannot both lie in $\mathbb{Z}_+^d$ by trichotomy on their leading indices. Setting $g_\omega(0) = \omega(\mathrm{inl}\,0)$, $g_\omega(n) = \omega(\mathrm{inr}(n, 0)) + i\,\omega(\mathrm{inr}(n, 1))$ for $n \in \mathbb{Z}_+^d$, and $g_\omega(n) = \omega(\mathrm{inr}(-n, 0)) - i\,\omega(\mathrm{inr}(-n, 1))$ for $-n \in \mathbb{Z}_+^d$ (and analogously for $h_\omega$ using $\mathrm{inl}\,1$ and indices $2, 3$), the coordinate projections coincide with the canonical evaluations $\omega \mapsto \omega(\iota)$ on $\bigotimes_{\iota \in \mathcal{I}_d} \theta$, which are measurable, mutually independent, and $\theta$-distributed, while $g_\omega(-n) = \overline{g_\omega(n)}$ and $h_\omega(-n) = \overline{h_\omega(n)}$ hold by the trichotomy.
+\end{proof}
+
+
+\subsection{Periodic Plancherel theory, H\"older--Sobolev, and unified critical \texorpdfstring{$L^6(\mathbb{T}^d)$}{L6(Td)} embedding}
+
+Writing $e_n(x) = e^{2\pi i n \cdot x}$, Fubini's theorem over $Q_d = [0, 1)^d$ together with the one-dimensional Parseval theorem on $\mathbb{R}/\mathbb{Z}$ yields by induction on $d$ the exact Plancherel identity
+
+\begin{equation}\tag{2.2}
+\sum_{n \in \mathbb{Z}^d} |\widehat{v}_n|^2 = \int_{Q_d} v(x)^2\,dx \qquad (v \in L^2(Q_d)),
+\end{equation}
+$L^2$-uniqueness of Fourier coefficients, pointwise Fourier inversion for continuous periodic functions with $\sum_n |\widehat{v}_n| < \infty$, completeness and Riesz--Fischer synthesis on $H^s(\mathbb{T}^d)$ $(s \ge 0)$, and the differentiation identity $\widehat{(\partial_{x_j} v)}_n = 2\pi i n_j \widehat{v}_n$ for $v \in C^1(\mathbb{T}^d)$. Moreover, grouping $\mathbb{Z}^d$ into dyadic shells $\mathcal{D}_j = \{n \in \mathbb{Z}^d : 2^j \le \langle n \rangle < 2^{j+1}\}$ ($j \ge 0$, each of cardinality $\# \mathcal{D}_j \le (2 \cdot 2^j + 1)^d \le 3^d 2^{dj}$ since $2\pi |n_i| \le \langle n \rangle < 2^{j+1}$ forces $|n_i| \le 2^j$) shows that $\sum_{n \in \mathbb{Z}^d} \langle n \rangle^{-r} < \infty$ whenever $r > d$, whereas $\sum_{n \in \mathbb{Z}^d} \langle n \rangle^{-d} = +\infty$ for $d \ge 1$ (since $\{2^k, \dots, 2^{k+1} - 1\}^d$ contains $2^{kd}$ modes with $\langle n \rangle \le (2\pi \sqrt{d} + 1) 2^{k+1}$). For every $s > d/2$, Cauchy--Schwarz and Peetre's inequality $\langle n \rangle^s \le 2^s (\langle n - l \rangle^s + \langle l \rangle^s)$ together with Young's $\ell^2 * \ell^1 \to \ell^2$ convolution bound give both the Wiener embedding $\sum_n |\widehat{v}_n| \le C_{d, s} \|v\|_{H^s(\mathbb{T}^d)}$ and the Banach algebra bound $\|u v\|_{H^s(\mathbb{T}^d)} \le 2^{s + 1} C_{d, s} \|u\|_{H^s(\mathbb{T}^d)} \|v\|_{H^s(\mathbb{T}^d)}$ for continuous $u, v \in H^s(\mathbb{T}^d)$.
+
+
+\begin{namedstmt}[{Periodic H\"older-to-Sobolev and critical $H^\beta(\mathbb{T}^d) \hookrightarrow L^6(\mathbb{T}^d)$ embeddings}]{Proposition 2.3}
+\leavevmode\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every $d \ge 1$ and $0 < s < \eta \le 1$, there exists $C_{d, s, \eta} > 0$ such that every $v \in C^{0, \eta}(\mathbb{T}^d)$ belongs to $H^s(\mathbb{T}^d)$ with $\|v\|_{H^s(\mathbb{T}^d)} \le C_{d, s, \eta} \|v\|_{C^{0, \eta}(\mathbb{T}^d)}$.
+\item For every $d \ge 1$ and $\beta \ge d/3$, there exists $C_{d, \beta} > 0$ such that every $v \in H^\beta(\mathbb{T}^d)$ belongs to $L^6(Q_d)$ and satisfies
+\end{enumerate}
+\begin{equation}\tag{2.3}
+\left(\int_{Q_d} v(x)^6\,dx\right)^{1/6} \le C_{d, \beta} \|v\|_{H^\beta(\mathbb{T}^d)}.
+\end{equation}
+\end{namedstmt}
+
+\begin{proof}
+(1) Let $H = \|v\|_{C^{0, \eta}(\mathbb{T}^d)}$. For each coordinate $j \in \{0, \dots, d - 1\}$ and step $h > 0$, applying (2.2) to $x \mapsto v(x + h e^{(j)}) - v(x)$ gives $\sum_{n \in \mathbb{Z}^d} |e^{2\pi i n_j h} - 1|^2 |\widehat{v}_n|^2 \le H^2 h^{2\eta}$. Partition $\mathbb{Z}^d \setminus \{0\}$ into $\ell^\infty$-dyadic annuli $\mathcal{Q}_k = \{n \in \mathbb{Z}^d : 2^k \le \max_j |n_j| < 2^{k+1}\}$ $(k \ge 0)$ and set $h_k = 2^{-(k+2)}$. If $2^k \le |n_j| < 2^{k+1}$, then $|2\pi n_j h_k| \in [\pi/2, \pi)$, so $\cos(2\pi n_j h_k) \le 0$ and $|e^{2\pi i n_j h_k} - 1|^2 = 2(1 - \cos(2\pi n_j h_k)) \ge 2$. Summing over $j$ gives $2 \sum_{n \in \mathcal{Q}_k} |\widehat{v}_n|^2 \le d H^2 h_k^{2\eta} \le d H^2 2^{-2\eta k}$. Since $\langle n \rangle \le (4\pi \sqrt{d} + 1) 2^k$ on $\mathcal{Q}_k$, multiplying by $\langle n \rangle^{2s}$ and summing the geometric series $\sum_{k=0}^\infty 2^{2(s - \eta) k} = (1 - 2^{2(s - \eta)})^{-1}$ (plus the zero mode $|\widehat{v}_0|^2 \le H^2$) yields $\|v\|_{H^s(\mathbb{T}^d)} \le C_{d, s, \eta} H$.
+
+(2) For each $j \ge 0$, define the real-valued dyadic projection $v_j(x) = \sum_{n \in \mathcal{D}_j} \mathrm{Re}(\widehat{v}_n e_n(x))$ and shell norm $A_j = (\sum_{n \in \mathcal{D}_j} \langle n \rangle^{2\beta} |\widehat{v}_n|^2)^{1/2}$, so $\sum_{j=0}^\infty A_j^2 = \|v\|_{H^\beta(\mathbb{T}^d)}^2$ and $A_j \le \|v\|_{H^\beta(\mathbb{T}^d)}$. Because $\beta \ge d/3$ and $\langle n \rangle \ge 2^j \ge 1$ on $\mathcal{D}_j$, we have simultaneously
+\begin{equation}\tag{2.4}
+\|v_j\|_{L^2(Q_d)} \le 2^{-(d/3) j} A_j, \qquad \|v_j\|_{L^\infty(\mathbb{R}^d)} \le (\# \mathcal{D}_j)^{1/2} \|v_j\|_{L^2(Q_d)} \le 3^{d/2} 2^{(d/6) j} A_j.
+\end{equation}
+
+For any cutoff $J \ge 0$, expand $\int_{Q_d} (\sum_{j=0}^J |v_j|)^6\,dx$ over six-tuples $(j_1, \dots, j_6) \in \{0, \dots, J\}^6$ and order each tuple as $j_1 \ge j_2 \ge j_3 \ge j_4 \ge j_5 \ge j_6$ at the cost of a factor $6! = 720$. Applying Cauchy--Schwarz in $L^2$ to $|v_{j_1} v_{j_2}|$ and the $L^\infty$ bound in (2.4) to the four lower-frequency factors $|v_{j_3}|, |v_{j_4}|, |v_{j_5}|, |v_{j_6}|$ yields the exact exponent identity
+\[
+-\frac{d}{3} j_1 - \frac{d}{3} j_2 + \frac{d}{6}(j_3 + j_4 + j_5 + j_6) = -\frac{d}{6}\bigl((j_1 - j_3) + (j_1 - j_4) + (j_2 - j_5) + (j_2 - j_6)\bigr).
+\]
+
+Setting $q = 2^{-d/6} \in (0, 1)$, bounding $A_{j_4} A_{j_6} \le \|v\|_{H^\beta}^2$, summing $\sum_{j_4 \le j_1} q^{j_1 - j_4} \le (1 - q)^{-1}$ and $\sum_{j_6 \le j_2} q^{j_2 - j_6} \le (1 - q)^{-1}$, and applying Schur's inequality $\sum_{0 \le j_3 \le j_1 \le J} q^{j_1 - j_3} A_{j_1} A_{j_3} \le (1 - q)^{-1} \|v\|_{H^\beta}^2$ to both $(j_1, j_3)$ and $(j_2, j_5)$ gives
+\[
+\int_{Q_d} \left(\sum_{j=0}^J v_j(x)\right)^6 dx \le \frac{720 \cdot 3^{2d}}{(1 - 2^{-d/6})^4}\,\|v\|_{H^\beta(\mathbb{T}^d)}^6
+\]
+
+uniformly in $J$ (yielding explicit constant $C_{d, \beta} = (720 \cdot 3^{2d} (1 - 2^{-d/6})^{-4})^{1/6}$ independent of $\beta \ge d/3$). Since $\sum_{j=0}^J v_j \to v$ in $L^2(Q_d)$, passing to an almost everywhere convergent subsequence and applying Fatou's lemma yields $v \in L^6(Q_d)$ and (2.3).
+\end{proof}
+
+
+\section{Heavy-Tailed Space-Time Free Fractional Waves and Sharp Critical Moments}
+
+
+\subsection{Rosenthal moment inequality and anisotropic space-time Sobolev bound}
+
+The core probabilistic estimate underlying both parts of Theorem~1.1 is an elementary, self-contained Rosenthal-type inequality \cite{Ros70} for arbitrary finite sums of independent centered random variables, paired with an anisotropic $(d + 1)$-dimensional Sobolev embedding on unit time slabs.
+
+
+\begin{namedstmt}[{Even-moment bound with scale cancellation}]{Lemma 3.1}
+Let $F$ be a finite index set, let $(Y_i)_{i \in F}$ be mutually independent integrable real random variables on $(\Omega, \mathcal{F}, \mu)$ with $\mathbb{E}[Y_i] = 0$, and let $m \ge 1$ be an integer. Suppose there exist $K \ge 0$, $U > 0$, and weights $v_i \ge 0$ $(i \in F)$ such that $|Y_i|$ is $2m$-integrable and
+\begin{equation}\tag{3.1}
+\mathbb{E}\bigl[|Y_i|^r\bigr] \le K\,U^{r - 2}\,v_i \qquad \text{for all } i \in F \text{ and all integers } 2 \le r \le 2m.
+\end{equation}
+Then, setting $V = \sum_{i \in F} v_i$,
+\begin{equation}\tag{3.2}
+\mathbb{E}\left[\left(\sum_{i \in F} Y_i\right)^{2m}\right] \le (2m)^{2m}\,U^{2m} \sum_{q = 1}^m \left(K U^{-2} V\right)^q.
+\end{equation}
+\end{namedstmt}
+
+\begin{proof}
+Expand $(\sum_{i \in F} Y_i)^{2m} = \sum_{\phi : \{1, \dots, 2m\} \to F} \prod_{a=1}^{2m} Y_{\phi(a)}$. Grouping each map $\phi$ by its image $I(\phi) = \phi(\{1, \dots, 2m\}) \subseteq F$ and fiber multiplicities $r_i(\phi) = \# \phi^{-1}(\{i\}) \ge 1$ $(i \in I(\phi))$, mutual independence gives $\mathbb{E}[\prod_{a=1}^{2m} Y_{\phi(a)}] = \prod_{i \in I(\phi)} \mathbb{E}[Y_i^{r_i(\phi)}]$. If $r_i(\phi) = 1$ for some $i \in I(\phi)$, then $\mathbb{E}[Y_i] = 0$ annihilates the product. Otherwise $r_i(\phi) \ge 2$ for every $i \in I(\phi)$, so $q = \# I(\phi)$ satisfies $1 \le q \le m$ (as $\sum_{i \in I(\phi)} r_i(\phi) = 2m$) and (3.1) yields
+\[
+\left|\mathbb{E}\left[\prod_{a=1}^{2m} Y_{\phi(a)}\right]\right| \le \prod_{i \in I(\phi)} \left(K U^{r_i(\phi) - 2} v_i\right) = U^{2m} (K U^{-2})^q \prod_{i \in I(\phi)} v_i.
+\]
+
+For each $q$-element subset $I \subseteq F$, at most $q^{2m} \le (2m)^{2m}$ maps $\phi$ have image $I$, and summing $\prod_{i \in I} v_i$ over all $q$-element subsets $I \subseteq F$ is bounded by $(\sum_{i \in F} v_i)^q = V^q$ (in fact $V^q / q!$). Summing over $q = 1, \dots, m$ yields (3.2).
+\end{proof}
+
+
+\begin{namedstmt}[{Anisotropic space-time $L^{2m} \to L^\infty$ inequality}]{Lemma 3.2}
+For every integer $m \ge 1$, every $C^1$ function $f : [a, a + 1] \to \mathbb{R}$, and every scale parameter $R > 0$,
+\begin{equation}\tag{3.3}
+\sup_{s \in [a, a + 1]} |f(s)|^{2m} \le \bigl(1 + (2m - 1) R\bigr) \int_a^{a + 1} |f(u)|^{2m}\,du + R^{1 - 2m} \int_a^{a + 1} |f'(u)|^{2m}\,du.
+\end{equation}
+\end{namedstmt}
+
+\begin{proof}
+For any $s, s_0 \in [a, a + 1]$, the fundamental theorem of calculus gives $f(s)^{2m} - f(s_0)^{2m} = \int_{s_0}^s 2m f(u)^{2m - 1} f'(u)\,du$, so $|f(s)|^{2m} \le |f(s_0)|^{2m} + \int_a^{a + 1} 2m |f(u)|^{2m - 1} |f'(u)|\,du$. By Young's inequality with conjugate exponents $\frac{2m}{2m - 1}$ and $2m$, $2m (R^{1 - 1/(2m)} |f|^{2m - 1}) (R^{-(2m - 1)/(2m)} |f'|) \le (2m - 1) R |f|^{2m} + R^{1 - 2m} |f'|^{2m}$. Integrating over $s_0 \in [a, a + 1]$ gives (3.3).
+\end{proof}
+
+Applying (3.3) iteratively to a smooth space-time trigonometric polynomial $P(t, x)$ on $[k, k + 1] \times [0, 1]^d$ with scales $R_t = \Lambda^\beta$ in time and $R_x = \Lambda$ in each spatial coordinate ($\Lambda \ge 1$), followed by Tonelli's theorem, yields
+
+\begin{equation}\tag{3.4}
+\mathbb{E}\left[\sup_{(t, x) \in [k, k + 1] \times [0, 1]^d} |P(t, x)|^{2m}\right] \le (2m)^{d + 1} \Lambda^{d + \beta} \sum_{\substack{\tau \in \{0, 1\} \\ \gamma \in \{0, 1\}^d}} \Lambda^{-2m(\beta \tau + |\gamma|)} \sup_{(t, x)} \mathbb{E}\left[|\partial_t^\tau \partial_x^\gamma P(t, x)|^{2m}\right],
+\end{equation}
+where $|\gamma| = \sum_{j=0}^{d-1} \gamma_j$ and $\partial_x^\gamma = \prod_{\gamma_j = 1} \partial_{x_j}$. When $P$ is spectrally localized to $\langle n \rangle \le \Lambda$, every spatial differentiation $\partial_{x_j}$ brings down a factor $|2\pi n_j| \le \Lambda$ and $\partial_t$ brings down $|2\pi n|^\beta \le \Lambda^\beta$, cancelling $\Lambda^{-2m(\beta \tau + |\gamma|)}$ identically across all $2^{d + 1}$ terms.
+
+
+\subsection{Proof of Theorem 1.1}
+
+\begin{proof}[Proof of Theorem~1.1(a)]
+Set $M_p = \int_{\mathbb{R}} |x|^p\,d\theta(x) < \infty$. Separate the zero mode $u_{\mathrm{lin}, N}^{(0), \omega}(t, x) = \mathrm{Re}\,g_\omega(0) + t\,\mathrm{Re}\,h_\omega(0)$ (present for all $N \ge 0$ and smooth) from the non-zero modes. Using Lemma~2.2 and Hermitian symmetry, each pair $\{n, -n\}$ ($n \in \mathbb{Z}_+^d$) in (1.10) is a real linear combination of the four independent $\theta$-distributed coordinates $X_{n, l}(\omega)$ $(l \in \{0, 1, 2, 3\})$ with coefficients $2 \langle n \rangle^{-\alpha} \cos(\omega_n t) \cos(2\pi n \cdot x)$, $-2 \langle n \rangle^{-\alpha} \cos(\omega_n t) \sin(2\pi n \cdot x)$, $2 \langle n \rangle^{-(\alpha - \beta)} \sigma_\beta(t, n) \cos(2\pi n \cdot x)$, and $-2 \langle n \rangle^{-(\alpha - \beta)} \sigma_\beta(t, n) \sin(2\pi n \cdot x)$, where $\omega_n = |2\pi n|^\beta$. Because $|n| \ge 1$ for $n \ne 0$, we have $\frac{1}{\sqrt{2}} \langle n \rangle \le 2\pi |n| \le \langle n \rangle$, so $|\sigma_\beta(t, n)| \le \omega_n^{-1} \le 2^{\beta/2} \langle n \rangle^{-\beta}$ uniformly for all $t \in \mathbb{R}$, and hence all four basis amplitudes are bounded by $2^{1 + \beta/2} \langle n \rangle^{-\alpha}$ uniformly on $\mathbb{R} \times \mathbb{R}^d$ (with $\partial_t$ multiplying by at most $\langle n \rangle^\beta$ and $\partial_{x_j}$ by at most $\langle n \rangle$).
+
+At each $n \in \mathbb{Z}_+^d$ and $l \in \{0, 1, 2, 3\}$, set $L_n = \langle n \rangle^{d/p} \ge 1$ and decompose
+\begin{equation}\tag{3.5}
+X_{n, l}(\omega) = Z_{n, l}(\omega) + m_n + Y_{n, l}(\omega),
+\end{equation}
+
+where $Z_{n, l} = X_{n, l} \mathbf{1}_{\{|X_{n, l}| > L_n\}}$, $m_n = \int_{|x| \le L_n} x\,d\theta(x) = -\int_{|x| > L_n} x\,d\theta(x)$ (using $\int_{\mathbb{R}} x\,d\theta(x) = 0$), and $Y_{n, l} = X_{n, l} \mathbf{1}_{\{|X_{n, l}| \le L_n\}} - m_n$. This splits the non-zero part of $u_{\mathrm{lin}, N}^\omega$ into $u_N^{\mathrm{sp}, \omega} + u_N^{\mathrm{dr}} + u_N^{\mathrm{bk}, \omega}$:
+
+\smallskip\noindent (1) \emph{Spike part $u_N^{\mathrm{sp}, \omega}$.} By Tonelli's theorem,
+\[
+\sum_{n \in \mathbb{Z}_+^d} \mu(\{Z_{n, l} \ne 0\}) = \sum_{n \in \mathbb{Z}_+^d} \theta(\{|x| > \langle n \rangle^{d/p}\}) = \int_{\mathbb{R}} \#\{n \in \mathbb{Z}_+^d : \langle n \rangle < |x|^{p/d}\}\,d\theta(x).
+\]
+
+If $\langle n \rangle < |x|^{p/d}$, then $|x| > 1$ (as $\langle n \rangle \ge 1$) and $|n_j| \le \lfloor |x|^{p/d}/(2\pi) \rfloor < |x|^{p/d}/2$ for every $j$, so the lattice count is at most $(|x|^{p/d} + 1)^d \le 2^d |x|^p$. Hence $\sum_{n, l} \mu(\{Z_{n, l} \ne 0\}) \le 4 \cdot 2^d M_p < \infty$, so on a full-measure measurable event $E_1$ only finitely many $Z_{n, l}(\omega)$ are non-zero: for each $\omega \in E_1$, $u_N^{\mathrm{sp}, \omega}$ stabilizes for all $N \ge N_{\mathrm{sp}}(\omega)$ to a fixed $C^\infty$ trigonometric polynomial $u^{\mathrm{sp}, \omega}$ whose $C^{0, \eta}(\mathbb{T}^d)$ and $H^s(\mathbb{T}^d)$ norms are uniformly bounded over all $t \in \mathbb{R}$ (because every mode in $u^{\mathrm{sp}, \omega}$ has $n \ne 0$ and therefore carries only $\cos(\omega_n t)$ and $\sin(\omega_n t)/\omega_n$).
+
+\smallskip\noindent (2) \emph{Deterministic drift $u_N^{\mathrm{dr}}$.} Since $p \ge 1$, $|m_n| \le \int_{|x| > L_n} |x| (|x|/L_n)^{p - 1}\,d\theta(x) \le M_p L_n^{1 - p} = M_p \langle n \rangle^{d/p - d}$. Because $|e_n(x) - e_n(y)| \le \min(2, \langle n \rangle |x - y|) \le 2^{1 - \eta} \langle n \rangle^\eta |x - y|^\eta$, the $C^{0, \eta}(\mathbb{T}^d)$ norm of mode $n$ in $u_N^{\mathrm{dr}}(t)$ is bounded uniformly in $t \in \mathbb{R}$ by $C_{\beta, \eta} M_p \langle n \rangle^{-d - (\alpha - d/p - \eta)}$, which is summable over $\mathbb{Z}^d$ since $\eta < \alpha - d/p$. Similarly $\sum_{n \ne 0} \langle n \rangle^{2(s - \alpha)} |m_n|^2 \le M_p^2 \sum_n \langle n \rangle^{-2d - 2(\alpha - d/p - s)} < \infty$ since $s < \alpha - d/p$. Thus $u_N^{\mathrm{dr}}$ converges deterministically and uniformly on all of $\mathbb{R}$ in both $C^{0, \eta}(\mathbb{T}^d)$ and $\mathcal{H}_{s, \beta}(\mathbb{T}^d)$, with limit uniformly bounded in $C^{0, \eta}(\mathbb{T}^d)$ over $t \in \mathbb{R}$.
+
+\smallskip\noindent (3) \emph{Bulk part $u_N^{\mathrm{bk}, \omega}$ in $\mathcal{H}_{s, \beta}(\mathbb{T}^d)$.} Each $Y_{n, l}$ is centered with $\mathbb{E}[Y_{n, l}^2] \le \mathbb{E}[X_{n, l}^2 \mathbf{1}_{\{|X_{n, l}| \le L_n\}}] \le L_n^{2 - p} M_p = M_p \langle n \rangle^{2d/p - d}$ (using $p \le 2$). Multiplying by $\langle n \rangle^{2(s - \alpha)}$ produces the exponent $2s - 2\alpha + 2d/p - d = -d - 2(\alpha - d/p - s) < -d$, so by Tonelli's theorem $\sum_{n \in \mathbb{Z}_+^d} \sum_{l=0}^3 \langle n \rangle^{2(s - \alpha)} Y_{n, l}(\omega)^2 < \infty$ on a full-measure measurable event $E_2$. For every $\omega \in E_2$ and all $N \ge N' \ge 1$, Parseval's identity bounds both $\|u_N^{\mathrm{bk}, \omega}(t) - u_{N'}^{\mathrm{bk}, \omega}(t)\|_{H^s(\mathbb{T}^d)}^2$ and $\|\partial_t u_N^{\mathrm{bk}, \omega}(t) - \partial_t u_{N'}^{\mathrm{bk}, \omega}(t)\|_{H^{s - \beta}(\mathbb{T}^d)}^2$, uniformly in $t \in \mathbb{R}$, by $C_\beta \sum_{|n| > N'} \sum_l \langle n \rangle^{2(s - \alpha)} Y_{n, l}(\omega)^2 \to 0$.
+
+\smallskip\noindent (4) \emph{Bulk part $u_N^{\mathrm{bk}, \omega}$ in $C^{0, \eta}(\mathbb{T}^d)$ and subpolynomial growth.} Since $|m_n| \le L_n$, we have $|Y_{n, l}| \le 2 L_n$ and, for every integer $r \ge 2$, $\mathbb{E}[|Y_{n, l}|^r] \le 2^r \mathbb{E}[|X_{n, l}|^r \mathbf{1}_{\{|X_{n, l}| \le L_n\}}] \le 2^r M_p L_n^{r - p}$. For any integer $j \ge 0$ and any $N \in \{2^j + 1, \dots, 2^{j+1}\}$ (together with the base block $N = 1$), consider the incremental bulk wave $W_{j, N}^\omega = u_N^{\mathrm{bk}, \omega} - u_{2^j}^{\mathrm{bk}, \omega}$, supported on $F_{j, N} = \{n \in \mathbb{Z}_+^d : 2^j < |n| \le N\}$. Every $n \in F_{j, N}$ satisfies $2\pi \cdot 2^j \le \langle n \rangle \le \Lambda_j$ with $\Lambda_j = 16 \cdot 2^j$, so $L_n \le \Lambda_j^{d/p}$ and $\# F_{j, N} \le (2 \cdot 2^{j+1} + 1)^d \le 5^d 2^{dj}$. Applying Lemma~3.1 at fixed $(t, x)$ to $\partial_t^\tau \partial_x^\gamma W_{j, N}^\omega(t, x)$ with $U = C_\beta 2^{-j(\alpha - d/p)} \Lambda_j^{\beta \tau + |\gamma|}$, $v_i = 1$, and $K U^{-2} \le C_{d, p} M_p 2^{-dj}$ gives $K U^{-2} V \le C_{d, p}' M_p$ (independent of $j, N, t, x$), and inserting this into (3.4) gives, for every $k \in \mathbb{Z}$ and $m \ge 1$,
+\begin{equation}\tag{3.6}
+\mathbb{E}\left[\sup_{(t, x) \in [k, k + 1] \times [0, 1]^d} |W_{j, N}^\omega(t, x)|^{2m}\right] \le C_m\,2^{j(d + \beta - 2m(\alpha - d/p))},
+\end{equation}
+
+and with an extra factor $2^{2mj}$ for each spatial derivative $\partial_{x_r} W_{j, N}^\omega$. By the mean-value interpolation $|f(x) - f(y)| \le (2 \|f\|_\infty)^{1 - \eta} (\sqrt{d} \max_r \|\partial_{x_r} f\|_\infty)^{ \eta} |x - y|^\eta$ and H\"older's inequality with exponents $\frac{1}{1 - \eta}$ and $\frac{1}{\eta}$,
+\begin{equation}\tag{3.7}
+\mathbb{E}\left[\sup_{t \in [k, k + 1]} \|W_{j, N}^\omega(t)\|_{C^{0, \eta}(\mathbb{T}^d)}^{2m}\right] \le C_m'\,2^{j(d + \beta - 2m(\alpha - d/p - \eta))}.
+\end{equation}
+
+Set $\varepsilon_0 = \frac{1}{2}(\alpha - d/p - \eta) > 0$ and pick an integer $m \ge 1$ such that $1/m \le \delta$ and $2m \varepsilon_0 > d + \beta + 2$. Multiplying (3.7) by $(1 + |k|)^{-2} 2^{2m \varepsilon_0 j}$ and summing over all $k \in \mathbb{Z}$, all $j \ge 0$, and all $2^j$ indices $N \in \{2^j + 1, \dots, 2^{j+1}\}$ produces a convergent series (since $\sum_{k \in \mathbb{Z}} (1 + |k|)^{-2} < \infty$ and $1 + d + \beta - 2m(\alpha - d/p - \eta - \varepsilon_0) = 1 + d + \beta - 2m \varepsilon_0 < -1$). Using rational evaluation points for measurability of the continuous suprema, there is a full-measure measurable event $E_3$ on which, for some random $B(\omega) > 0$,
+\begin{equation}\tag{3.8}
+\sup_{t \in [k, k + 1]} \|u_N^{\mathrm{bk}, \omega}(t) - u_{2^j}^{\mathrm{bk}, \omega}(t)\|_{C^{0, \eta}(\mathbb{T}^d)} \le B(\omega)\,(1 + |k|)^{1/m}\,2^{-\varepsilon_0 j}
+\end{equation}
+
+holds simultaneously for all $k \in \mathbb{Z}$, $j \ge 0$, and $2^j < N \le 2^{j+1}$ (and similarly for $\|u_1^{\mathrm{bk}, \omega}(t)\|_{C^{0, \eta}}$). Summing the dyadic telescoping series at $N = 2^{j+1}$ together with the single intra-shell step (3.8) yields uniform $C^{0, \eta}(\mathbb{T}^d)$ convergence of the full sequence $(u_N^{\mathrm{bk}, \omega})_{N \ge 1}$ on every $[-T, T]$, joint continuity on $\mathbb{R} \times \mathbb{R}^d$, and $\|u^{\mathrm{bk}, \omega}(t)\|_{C^{0, \eta}(\mathbb{T}^d)} \le C'(\omega) (1 + |t|)^\delta$ on all of $\mathbb{R}$ (since $1/m \le \delta$ and $|k| \le |t| + 1$ for $t \in [k, k + 1]$). Setting $E = E_1 \cap E_2 \cap E_3$ and identifying the $C^{0, \eta}$ and $H^s$ limits via their Fourier coefficients completes the proof of (a).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~1.1(b)]
+Let $M_2 = \int_{\mathbb{R}} x^2\,d\theta(x) < \infty$. For each nonzero coordinate with deterministic amplitude $a_i$ (either $|\mathrm{Re}\,c_0(n)|$ or $2^{\beta/2} \langle n \rangle^{-\beta} |\mathrm{Re}\,c_1(n)|$, satisfying $\sum_i \langle n_i \rangle^{2s} a_i^2 < \infty$), truncate $X_i$ at $L_i = a_i^{-1} \langle n_i \rangle^{-s/2}$ (when $a_i > 0$). Then: (1) $\sum_i \mu(\{|X_i| > L_i\}) \le M_2 \sum_i L_i^{-2} = M_2 \sum_i \langle n_i \rangle^s a_i^2 \le M_2 \sum_i \langle n_i \rangle^{2s} a_i^2 < \infty$, so spikes are almost surely finite; (2) the drift satisfies $|m_i| \le M_2 L_i^{-1} = M_2 a_i \langle n_i \rangle^{s/2}$, so $\sum_i a_i |m_i| = M_2 \sum_i \langle n_i \rangle^{s/2} a_i^2 < \infty$ (absolute Wiener convergence) and $\sum_i \langle n_i \rangle^{2s} a_i^2 m_i^2 < \infty$; (3) the centered bulk satisfies $|a_i Y_i| \le 2 \langle n_i \rangle^{-s/2}$ and $\mathbb{E}[|a_i Y_i|^r] \le 4 M_2 (2 \langle n_i \rangle^{-s/2})^{r - 2} a_i^2$ for all $r \ge 2$. On any subset $F$ of the dyadic shell $2^j < |n| \le 2^{j+1}$, Lemma~3.1 with $U = 4 \cdot 2^{-j s / 2}$, $K = 4 M_2$, and $v_i = a_i^2$ gives $K U^{-2} V \le M_2 2^{js} \sum_{2^j < |n|} a_i^2 \le M_2 \sum_i \langle n_i \rangle^{2s} a_i^2$ (uniformly bounded in $j$), leaving the prefactor $U^{2m} = C^m 2^{-m s j}$. Choosing $m$ with $m s > d + \beta + 2$ and applying (3.4) (together with $\sum_i \langle n_i \rangle^{2s} a_i^2 \mathbb{E}[Y_i^2] \le 4 M_2 \sum_i \langle n_i \rangle^{2s} a_i^2 < \infty$ for $H^s$) yields almost sure uniform-on-$[-T, T]$ convergence in both $L^\infty(\mathbb{T}^d)$ and $H^s(\mathbb{T}^d)$.
+\end{proof}
+
+
+\subsection{Critical Pareto divergence and non-centered \texorpdfstring{$L^3(\mathbb{T}^3)$}{L3(T3)} blow-up}
+
+\begin{proof}[Proof of Theorem~1.4]
+(a) Under $d/2 < \alpha - s < d$, $p_* = d/(\alpha - s) \in (1, 2)$, and Proposition~2.1(2) gives centeredness and exact finite moments for all $q \in [1, p_*)$. For each integer $K \ge 1$ and each $n \in \mathbb{Z}_+^d$, let $A_{K, n} = \{\omega \in \Omega : |\mathrm{Re}\,g_\omega(n)| \ge K \langle n \rangle^{\alpha - s}\}$. Since $K \langle n \rangle^{\alpha - s} \ge 1$, Proposition~2.1(2) gives $\mu(A_{K, n}) = (K \langle n \rangle^{\alpha - s})^{-p_*} = K^{-p_*} \langle n \rangle^{-d}$. By Lemma~2.2 and $\langle -n \rangle = \langle n \rangle$, $\sum_{n \in \mathbb{Z}^d} \langle n \rangle^{-d} = 1 + 2 \sum_{n \in \mathbb{Z}_+^d} \langle n \rangle^{-d} = +\infty$, so $\sum_{n \in \mathbb{Z}_+^d} \mu(A_{K, n}) = +\infty$. Because the events $(A_{K, n})_{n \in \mathbb{Z}_+^d}$ are mutually independent, the second Borel--Cantelli lemma yields $\mu(\limsup_n A_{K, n}) = 1$. On the full-measure intersection $E = \bigcap_{K \ge 1} \limsup_n A_{K, n}$, given $M > 0$ and $N_0 \in \mathbb{N}$, pick an integer $K > M$; since only finitely many $n \in \mathbb{Z}_+^d$ satisfy $|n| \le N_0$, there exists $n \in \mathbb{Z}_+^d$ with $|n| > N_0$ and $\omega \in A_{K, n}$. Setting $N = \lceil |n| \rceil \ge \max(N_0, 1)$, we have $N - 1 < |n| \le N$, so $n$ lies in $\{|m| \le N\} \setminus \{|m| \le N - 1\}$ and therefore contributes the single-mode lower bound $\langle n \rangle^{s - \alpha} |\mathrm{Re}\,g_\omega(n)| \ge K > M$ to both $\|u_{0, N}^\omega - u_{0, N - 1}^\omega\|_{H^s(\mathbb{T}^d)}$ and $\|u_{0, N}^\omega\|_{H^s(\mathbb{T}^d)}$.
+
+(b) If $p \ge 2$, every centered law with finite $p$-th moment has finite variance (by $|x|^2 \le 1 + |x|^p$), so Theorem~1.2 applies to all $\alpha \in (3/2, 2)$ and $s \in (0, \alpha - 3/2)$. Conversely, if $1 \le p < 2$, choose $\alpha \in (3/2, \min(2, 3/p))$ and $s \in (0, \min(\alpha - 3/2, \alpha - 3/p))$ so that $p < 3/(\alpha - s) = p_*(\alpha, s, 3) < 2$; taking $\theta = \theta_{p_*}$ on its canonical space from Lemma~2.2 gives $\int_{\mathbb{R}} |x|^p\,d\theta_{p_*} < \infty$, while (1.13) violates Cauchy convergence of $u_N^\omega(0) = u_{0, N}^\omega$ in $H^s(\mathbb{T}^3)$.
+
+(c) Let $\mu_0 = \int_{\mathbb{R}} x\,d\theta(x) \ne 0$. Centering each coordinate yields $\widetilde{g}_\omega(n) = g_\omega(n) - \mathbb{E}[g(n)]$ with centered finite-variance pushforward law $\widetilde{\theta}$, so by Theorem~1.1(a) ($d = 3, p = 2, t = 0$), $\sup_{N \ge 1} \|u_{0, N}(\widetilde{g}_\omega)\|_{L^\infty(\mathbb{T}^3)} = B(\omega) < \infty$ almost surely. Meanwhile, the deterministic mean $D_N(x) = u_{0, N}(\mathbb{E} g)(x)$ takes the form
+\begin{equation}\tag{3.9}
+D_N(x) = \mu_0 \left(1 + 2 \sum_{\substack{n \in \mathbb{Z}_+^3 \\ |n| \le N}} \langle n \rangle^{-\alpha} \bigl(\cos(2\pi n \cdot x) - \sin(2\pi n \cdot x)\bigr)\right).
+\end{equation}
+
+For $N \ge 4$ and $x \in S_N = [1 - (48 N)^{-1}, 1)^3 \subseteq Q_3$ (of measure $(48 N)^{-3}$), every mode with $|n| \le N$ satisfies $|2\pi n \cdot (x - \mathbf{1})| \le 2\pi \cdot 3 N / (48 N) = \pi/8 < 2/5$, so by periodicity $\cos(2\pi n \cdot x) - \sin(2\pi n \cdot x) \ge (1 - \frac{1}{2}(2/5)^2) - \frac{2}{5} = \frac{13}{25} > \frac{1}{2} > 0$. Thus every summand in (3.9) is positive on $S_N$; restricting to $\{1, \dots, \lfloor N/2 \rfloor\}^3 \subseteq \mathbb{Z}_+^3 \cap \{|n| \le N\}$ (since $3 (N/2)^2 \le N^2$) gives $|D_N(x)| \ge |\mu_0| \lfloor N/2 \rfloor^3 (\sqrt{4\pi^2 N^2 + 1})^{-\alpha} \ge c_1 |\mu_0| N^{3 - \alpha}$ on $S_N$, whence $\|D_N\|_{L^3(Q_3)} \ge (c_1 / 48) |\mu_0| N^{2 - \alpha}$. By Minkowski's inequality $\|u_{0, N}^\omega\|_{L^3(Q_3)} \ge \|D_N\|_{L^3(Q_3)} - B(\omega) \to +\infty$ as $N \to \infty$ because $2 - \alpha > 0$.
+\end{proof}
+
+
+\section{Global Deterministic and Probabilistic Theory for \texorpdfstring{$\beta \ge d/3$}{beta >= d/3} (Conjecture~1.5 and Conjecture~1.7 Subcritical)}
+
+
+\subsection{Global smooth Galerkin theory and supercritical algebra bootstrap}
+
+Let either $(d, \beta) = (3, 1)$ or $d = 1$ with $\beta \in [1/3, 1)$, so that $\beta \ge d/3$ and Proposition~2.3(2) yields $\|v\|_{L^6(Q_d)} \le C_{d, \beta} \|v\|_{H^\beta(\mathbb{T}^d)}$. Given real Hermitian trigonometric-polynomial initial data $(u_0, v_0)$ supported in a symmetric finite set $F \subseteq \mathbb{Z}^d$, consider for each $K \ge K_0(F)$ the Galerkin approximation $u_K(t, x) = \sum_{n \in B_K} \mathrm{Re}(c_{K, n}(t) e_n(x))$ on $B_K = \{-K, \dots, K\}^d$ solving the finite-dimensional second-order system
+
+\begin{equation}\tag{4.1}
+\ddot{c}_{K, n}(t) + \omega_n^2 c_{K, n}(t) + \widehat{(u_K(t)^3)}_n = 0 \qquad (n \in B_K),
+\end{equation}
+with $(u_K(0), \partial_t u_K(0)) = (u_0, v_0)$, where $\omega_n = |2\pi n|^\beta$. The cubic vector field is polynomial (hence locally Lipschitz) on the finite-dimensional real Hermitian subspace over $B_K$, and along any local solution the Hamiltonian $E_\beta(u_K(t), \partial_t u_K(t))$ in (1.2) is conserved (since $\int_{Q_d} P_{B_K}(u_K^3) \partial_t u_K\,dx = \int_{Q_d} u_K^3 \partial_t u_K\,dx = \frac{d}{dt}(\frac{1}{4} \int_{Q_d} u_K^4\,dx)$), while $\frac{d}{dt} \|u_K(t)\|_{L^2}^2 \le \|u_K(t)\|_{L^2}^2 + \|\partial_t u_K(t)\|_{L^2}^2$. By iterated Picard--Lindel\"of continuation on the resulting a priori ball, $u_K$ extends globally to all $t \in \mathbb{R}$ with $\sup_{|t| \le T} (\|u_K(t)\|_{H^\beta(\mathbb{T}^d)} + \|\partial_t u_K(t)\|_{L^2(\mathbb{T}^d)}) \le R_0(T)$ and hence $\sup_{|t| \le T} \|u_K(t)\|_{L^6(Q_d)} \le C_{d, \beta} R_0(T)$ uniformly in $K$.
+
+Uniform higher Sobolev regularity on $[-T, T]$ follows by a concise two-stage bootstrap:
+
+\begin{itemize}[leftmargin=1.6em]
+\item \textbf{In dimension $d = 3$, $\beta = 1$:} Differentiating (4.1) against $|2\pi n|^2 \overline{\dot{c}_{K, n}}$ and integrating by parts gives $\frac{d}{dt}(\|\nabla \partial_t u_K\|_2^2 + \|\Delta u_K\|_2^2) = -2 \int_{Q_3} \nabla(u_K^3) \cdot \nabla \partial_t u_K\,dx$. By H\"older's inequality ($\frac{1}{3} + \frac{1}{6} = \frac{1}{2}$) and Proposition~2.3(2) applied to $\partial_{x_j} u_K$, $\|\nabla(u_K^3)\|_2 = 3 \|u_K^2 \nabla u_K\|_2 \le 3 \|u_K\|_6^2 \|\nabla u_K\|_6 \le C R_0(T)^2 \|u_K\|_{H^2}$, which is linear in $\|u_K\|_{H^2}$; Gr\"onwall's inequality gives $\sup_{|t| \le T} (\|u_K(t)\|_{H^2} + \|\partial_t u_K(t)\|_{H^1}) \le R_2(T)$. Since $2 > 3/2$, for every integer $m \ge 3$ the Banach algebra bound on $H^{m - 1}(\mathbb{T}^3)$ immediately controls $\|u_K(t)^3\|_{H^{m - 1}} \le A_{m - 1}^2 R_{m - 1}(T)^3$, and multiplying (4.1) by $\langle n \rangle^{2(m - 1)} \overline{\dot{c}_{K, n}}$ yields $\sup_{|t| \le T} (\|u_K(t)\|_{H^m} + \|\partial_t u_K(t)\|_{H^{m - 1}}) \le R_m(T)$ by induction on $m$.
+\item \textbf{In dimension $d = 1$, $\beta \in [1/3, 1)$:} Even the intermediate Gr\"onwall step disappears. Multiplying (4.1) by $\langle n \rangle^{2\beta} \overline{\dot{c}_{K, n}}$ bounds $\|u_K(t)\|_{H^{2\beta}} + \|\partial_t u_K(t)\|_{H^\beta}$ directly from $\|u_K(t)^3\|_{L^2} = \|u_K(t)\|_{L^6}^3 \le C_{1, \beta}^3 R_0(T)^3$. Because $2\beta \ge 2/3 > 1/2$, $H^{2\beta}(\mathbb{T})$ is already a Banach algebra, so multiplying (4.1) successively by $\langle n \rangle^{2 r \beta} \overline{\dot{c}_{K, n}}$ $(r = 2, 3, \dots)$ bounds $\sup_{|t| \le T} (\|u_K(t)\|_{H^{(r + 1)\beta}} + \|\partial_t u_K(t)\|_{H^{r\beta}})$ for every $r \in \mathbb{N}$, hence in $H^m(\mathbb{T})$ for every $m \in \mathbb{N}$.
+\end{itemize}
+
+For $L \ge K$, the frequency-projection defect $\|(I - P_{B_K})(u_K^3)\|_{L^2} \le (2\pi K)^{-1} \|u_K^3\|_{H^1} \le C'(T) K^{-1}$, so the $L^6$ difference energy Gr\"onwall estimate implies that $(u_K)$ is Cauchy in $C^0([-T, T], H^\beta) \cap \allowbreak C^1([-T, T], L^2)$; Sobolev interpolation together with (4.1) for higher time derivatives upgrades convergence to every $C^r([-T, T] \times \mathbb{T}^d)$, producing a global $C^\infty$ spatially periodic solution $u$, unique by energy Gr\"onwall (\texttt{cubic\allowbreak{}Wave3\allowbreak{}D\_\allowbreak{}global\_\allowbreak{}smooth\_\allowbreak{}cauchy}, \texttt{fractional\allowbreak{}Wave1\allowbreak{}D\_\allowbreak{}subcritical\_\allowbreak{}global}).
+
+
+\subsection{Global Da Prato--Debussche stability and distributional uniqueness}
+
+
+\begin{namedstmt}[{Global energy remainder, Lipschitz stability, and distributional uniqueness}]{Proposition 4.1}
+Let $(d, \beta) = (3, 1)$ or $d = 1$ with $\beta \in [1/3, 1)$. Suppose $(f_N)_{N \ge 1}$ are smooth spatially periodic solutions of $(\partial_t^2 + D_x^{2\beta}) f_N = 0$ converging uniformly on $[-T, T] \times \mathbb{T}^d$ to a continuous periodic field $u_{\mathrm{lin}}$ for every $T > 0$, and let $u_N$ be the global smooth solution of (1.1) sharing initial data with $f_N$ at $t = 0$. Then $w_N = u_N - f_N$ converges uniformly on every $[-T, T]$ in $H^\beta(\mathbb{T}^d)$ (with $\partial_t w_N$ converging in $L^2(\mathbb{T}^d)$) to a zero-data energy remainder $w \in C^0(\mathbb{R}, H^\beta(\mathbb{T}^d)) \cap C^1(\mathbb{R}, L^2(\mathbb{T}^d))$, $u = u_{\mathrm{lin}} + w$ solves (1.1) distributionally, and $u$ is unique among all distributional solutions $u'$ with $u' - u_{\mathrm{lin}}$ in the zero-data $H^\beta \times L^2$ remainder class.
+\end{namedstmt}
+
+\begin{proof}
+Fix $T > 0$ and set $M_f = \sup_{N \ge 1, |t| \le T} \|f_N(t)\|_{L^\infty(\mathbb{T}^d)} < \infty$. Since $(\partial_t^2 + D_x^{2\beta}) w_N = -(w_N + f_N)^3$ with $w_N(0) = \partial_t w_N(0) = 0$, define the time-derivative-free modified energy
+\begin{equation}\tag{4.2}
+\mathcal{E}_N(t) = \frac{1}{2} \|\partial_t w_N(t)\|_{L^2}^2 + \frac{1}{2} \|D_x^\beta w_N(t)\|_{L^2}^2 + \frac{1}{2} \|w_N(t)\|_{L^2}^2 + \frac{1}{4} \|w_N(t)\|_{L^4}^4 + 1,
+\end{equation}
+
+so $\mathcal{E}_N(0) = 1$. Differentiating (4.2) in $t$ cancels $-w_N^3 \partial_t w_N$ against $\frac{d}{dt}(\frac{1}{4} \|w_N\|_4^4)$ without ever differentiating $f_N$:
+\[
+\mathcal{E}_N'(t) = \int_{Q_d} \bigl(w_N - 3 w_N^2 f_N - 3 w_N f_N^2 - f_N^3\bigr)\,\partial_t w_N\,dx.
+\]
+
+By Cauchy--Schwarz and Young's inequality, $|\int 3 w_N^2 f_N \partial_t w_N| \le 3 M_f (\frac{1}{2} \|w_N\|_4^4 + \frac{1}{2} \|\partial_t w_N\|_2^2) \le 6 M_f \mathcal{E}_N(t)$, $|\int 3 w_N f_N^2 \partial_t w_N| \le 3 M_f^2 \mathcal{E}_N(t)$, and $|\int f_N^3 \partial_t w_N| \le M_f^3 \mathcal{E}_N(t)$, yielding $|\mathcal{E}_N'(t)| \le (1 + 6 M_f + 3 M_f^2 + M_f^3) \mathcal{E}_N(t)$ and hence by Gr\"onwall's inequality
+\begin{equation}\tag{4.3}
+\mathcal{E}_N(t) \le \exp\bigl((1 + 6 M_f + 3 M_f^2 + M_f^3) |t|\bigr) \qquad (|t| \le T),
+\end{equation}
+
+uniformly in $N$. Because $\langle n \rangle^{2\beta} \le C_\beta (1 + \omega_n^2)$, (4.3) and Proposition~2.3(2) give a uniform bound $\|w_N(t)\|_{H^\beta} + \|\partial_t w_N(t)\|_{L^2} + \|w_N(t)\|_{L^6} \le R(T)$ for all $N \ge 1$ and $|t| \le T$.
+
+For any $N, N' \ge 1$, the difference $\delta = w_N - w_{N'}$ solves $(\partial_t^2 + D_x^{2\beta}) \delta = -((w_N + f_N)^3 - (w_{N'} + f_{N'})^3)$ with zero initial data. Applying $|a^3 - b^3| \le \frac{3}{2}(a^2 + b^2) |a - b|$, H\"older's inequality ($\frac{1}{3} + \frac{1}{6} = \frac{1}{2}$), and Proposition~2.3(2) bounds the right-hand side in $L^2(Q_d)$ by $C_1(T) (\|\delta(t)\|_{H^\beta} + \|f_N(t) - f_{N'}(t)\|_{L^\infty})$, so Gr\"onwall's inequality gives
+\begin{equation}\tag{4.4}
+\sup_{|t| \le T} \bigl(\|w_N(t) - w_{N'}(t)\|_{H^\beta(\mathbb{T}^d)} + \|\partial_t w_N(t) - \partial_t w_{N'}(t)\|_{L^2(\mathbb{T}^d)}\bigr) \le C_2(T) \sup_{|t| \le T} \|f_N(t) - f_{N'}(t)\|_{L^\infty(\mathbb{T}^d)}.
+\end{equation}
+
+Completeness of $H^\beta(\mathbb{T}^d)$ and $L^2(\mathbb{T}^d)$ furnishes the global limit $(w, w_{\mathrm{vel}}) \in C^0(\mathbb{R}, H^\beta) \cap C^0(\mathbb{R}, L^2)$ fulfilling the weak time-derivative identity and the distributional PDE for $u = u_{\mathrm{lin}} + w$ (since $w_N \to w$ in $L^\infty([-T, T], L^6)$ and $f_N \to u_{\mathrm{lin}}$ in $L^\infty([-T, T] \times \mathbb{T}^d)$ imply $(w_N + f_N)^3 \to (w + u_{\mathrm{lin}})^3$ in $L^\infty([-T, T], L^2)$).
+
+Finally, if $u'$ is any distributional solution on $(-T, T) \times \mathbb{T}^d$ with $w' = u' - u_{\mathrm{lin}}$ in the zero-data $H^\beta \times L^2$ remainder class (with weak velocity $w'_{\mathrm{vel}}$), set $\delta = w' - w$, $\dot{\delta} = w'_{\mathrm{vel}} - w_{\mathrm{vel}}$, and $G = (u')^3 - u^3 \in C^0([-T, T], L^2(Q_d))$ (again by Proposition~2.3(2)). Testing the weak derivative and distributional wave identities against $\phi(t, x) = \chi(t) \cos(2\pi n \cdot x)$ and $\chi(t) \sin(2\pi n \cdot x)$ for arbitrary $\chi \in C_c^\infty((-T, T))$ and fixed $n \in \mathbb{Z}^d$, and applying the one-dimensional du Bois--Reymond lemma twice to the continuous Fourier modes $a_n(t) = \widehat{\delta(t)}_n$ and $b_n(t) = \widehat{\dot{\delta}(t)}_n$ (with $a_n(0) = b_n(0) = 0$), gives $a_n'(t) = b_n(t)$ and $b_n'(t) = -\omega_n^2 a_n(t) - \widehat{G(t)}_n$ on $(-T, T)$. Differentiating $e_n(t) = |b_n(t)|^2 + (1 + \omega_n^2) |a_n(t)|^2$, integrating from $0$ to $t$, and summing over $n \in \mathbb{Z}^d$ via (2.2) yields $E(t) \le \int_0^{|t|} (E(\tau) + 2 \|G(\tau)\|_{L^2} E(\tau)^{1/2})\,d\tau \le C_3(T) \int_0^{|t|} E(\tau)\,d\tau$, since $\|G(\tau)\|_{L^2} \le C'(T) \|\delta(\tau)\|_{H^\beta} \le C''(T) E(\tau)^{1/2}$. Gr\"onwall's inequality forces $E(t) = 0$, hence $\widehat{\delta(t)}_n = 0$ for all $n \in \mathbb{Z}^d$, so $u'(t) = u(t)$ almost everywhere on $Q_d$ for all $t \in [-T, T]$.
+\end{proof}
+
+Combining Theorem~1.1(a)--(b) with Proposition~4.1 (noting $\|u_N^\omega(t) - u^\omega(t)\|_{H^s} \le \|u_{\mathrm{lin}, N}^\omega(t) - u_{\mathrm{lin}}^\omega(t)\|_{H^s} + \|w_N^\omega(t) - w^\omega(t)\|_{H^\beta}$ because $0 < s < \alpha - d/2 < \beta$) immediately establishes Theorem~1.2 (including Conjecture~1.5, its infinite-variance extension down to $p_*(\alpha, s, 3) = 3/(\alpha - s)$, its Student-$t_3$ specialization via Proposition~2.1(1), and the general $H^s(\mathbb{T}^3)$ randomization theorem) together with Theorem~1.3(b) (Conjecture~1.7 Item~1 for all $\beta \in [1/3, 1/2)$).
+
+
+\section{Uniform Periodic Fractional Sine Kernel and Supercritical 1D Fractional NLW (Conjecture 1.7 Item 2)}
+
+
+\subsection{Proof of the scale-invariant \texorpdfstring{$L^1(\mathbb{T})$}{L1(T)} propagator estimate}
+
+
+\begin{namedstmt}[{Discrete second-difference Bernstein inequality on $\mathbb{T}$}]{Lemma 5.1}
+Let $a : \mathbb{Z} \to \mathbb{R}$ be finitely supported and even ($a(-n) = a(n)$), let $(\Delta^2 a)(n) = a(n + 1) - 2 a(n) + a(n - 1)$, and set $g(x) = \sum_{n \in \mathbb{Z}} a(n) e^{2\pi i n x}$ (real-valued). Then for every $L > 0$,
+\begin{equation}\tag{5.1}
+\int_0^1 |g(x)|\,dx \le \sqrt{2}\,L^{-1/2} \left(\sum_{n \in \mathbb{Z}} a(n)^2\right)^{1/2} + L^{3/2} \left(\sum_{n \in \mathbb{Z}} (\Delta^2 a)(n)^2\right)^{1/2}.
+\end{equation}
+\end{namedstmt}
+
+\begin{proof}
+Set $|x|_{\mathbb{T}} = \min(x, 1 - x) \in [0, 1/2]$ for $x \in [0, 1)$. On $A_L = \{x \in [0, 1) : |x|_{\mathbb{T}} \le L^{-1}\}$, the Lebesgue measure satisfies $|A_L| \le 2 L^{-1}$ unconditionally (even when $L \le 2$), so Cauchy--Schwarz and (2.2) give $\int_{A_L} |g(x)|\,dx \le \sqrt{2} L^{-1/2} \|a\|_{\ell^2(\mathbb{Z})}$. On the complement $B_L = [0, 1) \setminus A_L$ (empty when $L \le 2$), shifting the summation index gives $4 \sin^2(\pi x) g(x) = -(e^{2\pi i x} - 2 + e^{-2\pi i x}) g(x) = -\sum_{n \in \mathbb{Z}} (\Delta^2 a)(n) e^{2\pi i n x}$, so $\|4 \sin^2(\pi x) g\|_{L^2(0, 1)} = \|\Delta^2 a\|_{\ell^2(\mathbb{Z})}$. By concavity of $\sin(\pi u)$ on $[0, 1/2]$, $\sin(\pi x) \ge 2 |x|_{\mathbb{T}}$ and thus $4 \sin^2(\pi x) \ge 16 |x|_{\mathbb{T}}^2$; hence by Cauchy--Schwarz,
+\[
+\int_{B_L} |g(x)|\,dx \le \left(2 \int_{L^{-1}}^\infty \frac{du}{256 u^4}\right)^{1/2} \|\Delta^2 a\|_{\ell^2(\mathbb{Z})} = \frac{L^{3/2}}{\sqrt{384}}\,\|\Delta^2 a\|_{\ell^2(\mathbb{Z})} \le L^{3/2} \|\Delta^2 a\|_{\ell^2(\mathbb{Z})}. \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~1.3(a)]
+Fix $\beta \in (0, 1)$. At $t = 0$ take $K_{\beta, 0} \equiv 0$, and for $t < 0$ set $K_{\beta, t} = -K_{\beta, -t}$; thus assume $t > 0$. Using a smooth cutoff $\psi \in C^\infty(\mathbb{R}, [0, 1])$ equal to $1$ on $(-\infty, 1/4]$ and $0$ on $[1/2, \infty)$, define the dyadic bump $\tau(v) = \psi(v/2) - \psi(v)$ supported in $[1/4, 1]$, so that $\sum_{j=1}^J \tau(u / 2^j) = \psi(u / 2^{J + 1}) - \psi(u / 2) = \psi(u / 2^{J + 1})$ for every $u \ge 1$ and $\sum_{j=1}^\infty \tau(u / 2^j) = 1$. Write $f(u) = t S(z(u))$ for $u > 0$, where $S(z) = (\sin z)/z$ and $z(u) = (2\pi u)^\beta t$, and let $z_j = (2\pi 2^j)^\beta t$ for $j \ge 1$.
+
+The $j = 1$ piece involves only $|n| = 1$ and has $L^1(\mathbb{T})$ norm at most $2 \tau(1/2) |f(1)| \le 2 t$. For each $j \ge 2$, set $N = 2^j \ge 4$; notice $1/N \le 1/4$, so $\tau(0) = \tau(1/N) = 0$ and the second difference at $n = 0$ vanishes automatically, while for $|n| \ge 1$ two applications of the mean-value theorem bound $|(\Delta^2 a)(n)| \le \sup_{u \in [|n| - 1, |n| + 1]} |a''(u)|$ on the support $|n| \le N + 1$ (at most $4 N$ non-zero indices).
+
+\medskip\noindent \emph{High-frequency shells ($j \ge 2$ with $z_j \ge 1$):} Set $a_j(n) = \tau(|n|/N) f(|n|)$. For $u \in [N/4, N]$, we have $z(u) \in [4^{-\beta} z_j, z_j]$ with $z(u) > 1/4$, where $|S(z)| \le z^{-1}$, $|S'(z)| \le C_0 z^{-1}$, and $|S''(z)| \le C_0 z^{-1}$, while $|z'(u)| = \beta z(u)/u \lesssim_\beta z_j / N$ and $|z''(u)| = \beta(1 - \beta) z(u)/u^2 \lesssim_\beta z_j / N^2$. By the chain and Leibniz rules (and $1 \le z_j$),
+\begin{equation}\tag{5.2}
+|a_j(u)| \le C_{1, \beta}\,t\,z_j^{-1}, \qquad |a_j''(u)| \le C_{1, \beta}\,t\,z_j\,N^{-2}.
+\end{equation}
+
+Hence $\|a_j\|_{\ell^2} \le 2 C_{1, \beta} N^{1/2} t z_j^{-1}$ and $\|\Delta^2 a_j\|_{\ell^2} \le 2 C_{1, \beta} N^{-3/2} t z_j$. Choosing the stationary-phase scale $L = N / z_j > 0$ in (5.1) balances both terms identically:
+\begin{equation}\tag{5.3}
+\|g_j\|_{L^1(0, 1)} \le C_{2, \beta}\left(\left(\frac{z_j}{N}\right)^{1/2} N^{1/2} t z_j^{-1} + \left(\frac{N}{z_j}\right)^{3/2} N^{-3/2} t z_j\right) = 2 C_{2, \beta}\,t\,z_j^{-1/2}.
+\end{equation}
+
+If $j_*$ is the least $j \ge 2$ with $z_j \ge 1$, then $z_{j_* + l} = 2^{\beta l} z_{j_*} \ge 2^{\beta l}$ for every $l \ge 0$, so $\sum_{j \ge 2,\, z_j \ge 1} \|g_j\|_{L^1(0, 1)} \le 2 C_{2, \beta} (1 - 2^{-\beta/2})^{-1} t$.
+
+\medskip\noindent \emph{Low-frequency shells ($j \ge 2$ with $z_j < 1$) and bulk cutoff:} On $0 < z < 1$, $|S(z) - 1| \le z^2/6$, $|S'(z)| \le z$, and $|S''(z)| \le 1$, so $b_j(u) = \tau(u/N)(f(u) - t)$ satisfies $|b_j(u)| \le C_{3, \beta} t z_j^2$ and $|b_j''(u)| \le C_{3, \beta} t z_j^2 N^{-2}$. Applying (5.1) with $L = N$ gives $\|h_j\|_{L^1(0, 1)} \le C_{4, \beta} t z_j^2$; if $J$ is the largest $j \ge 2$ with $z_j < 1$, then $z_{J - l} = 2^{-\beta l} z_J < 2^{-\beta l}$ and $\sum_{2 \le j \le J} \|h_j\|_{L^1(0, 1)} \le C_{4, \beta} (1 - 2^{-2\beta})^{-1} t$. Adding back $t$ over $2 \le j \le J$ together with the zero mode leaves $t \sum_{n \in \mathbb{Z}} \psi(|n|/2^{J+1}) e^{2\pi i n x}$ minus the single $|n| = 1$ term $2 t \psi(1/2) \cos(2\pi x)$; applying (5.1) with $L = M = 2^{J + 1} \ge 8$ (where $1/M \le 1/4$ gives $\psi(1/M) = \psi(0) = 1$, so the second difference at $n = 0$ again vanishes and $\|\Delta^2(\psi(|\cdot|/M))\|_{\ell^2} \le C M^{-3/2}$) bounds its $L^1(0, 1)$ norm by $C_5 t$.
+
+By completeness of $L^1(Q_1)$, the series defines a periodic kernel $K_{\beta, t} \in L^1(Q_1)$ with $\|K_{\beta, t}\|_{L^1(Q_1)} \le C_\beta t$ and $\widehat{(K_{\beta, t})}_n = \sigma_\beta(t, n)$ for every $n \in \mathbb{Z}$. For any continuous periodic $F$ with $\sum_n |\widehat{F}_n| < \infty$, Fourier inversion and Fubini's theorem identify $(\mathcal{S}_\beta(t) F)(x) = \int_0^1 K_{\beta, t}(y) F(x - y)\,dy$, from which the $L^\infty$ and $C^{0, \eta}$ operator-norm bounds $C_\beta |t|$ follow directly by pulling $|K_{\beta, t}(y)|$ outside the supremum and finite difference.
+\end{proof}
+
+
+\subsection{Local H\"older contraction, \texorpdfstring{$+\beta$}{+beta} smoothing, and smooth bootstrap for all \texorpdfstring{$\beta \in (0, 1/2)$}{beta in (0, 1/2)}}
+
+\begin{proof}[Proof of Theorem~1.3(c)]
+Let $\beta \in (0, 1/2)$, $\alpha \in (1/2, 1 - \beta)$, $s \in (0, \alpha - 1/2)$, $p \in (1/(\alpha - s), 2]$, and choose $\eta \in (s, \min(1, \alpha - 1/p))$. On the full-measure event $E$ of Theorem~1.1(a) ($d = 1$), $f_N = u_{\mathrm{lin}, N}^\omega$ converges to $u_{\mathrm{lin}}^\omega$ uniformly on $[-1, 1]$ in $C^{0, \eta}(\mathbb{T})$ and $H^s(\mathbb{T})$. Hence $M_1 = 1 + \sup_{N \ge 1, |t| \le 1} \|f_N(t)\|_{L^\infty(\mathbb{T})}$ and $H_1 = 1 + \sup_{N \ge 1, |t| \le 1} \|f_N(t)\|_{C^{0, \eta}(\mathbb{T})}$ are finite. Let $C_\beta > 0$ be the constant of Theorem~1.3(a) and fix the random lifespan
+\begin{equation}\tag{5.4}
+T_\omega = \min\left(1,\; \frac{1}{6 \sqrt{C_\beta}\,M_1}\right) \in (0, 1],
+\end{equation}
+
+independent of $N \ge 1$. For any continuous periodic forcing $f$ with $\sup_{|t| \le T_\omega} \|f(t)\|_{L^\infty} \le M_1$, the Duhamel map
+\begin{equation}\tag{5.5}
+(\Phi_f w)(t, x) = -\int_0^t \int_0^1 K_{\beta, t - \tau}(y)\,\bigl(w(\tau, x - y) + f(\tau, x - y)\bigr)^3\,dy\,d\tau
+\end{equation}
+
+maps the closed ball $\mathcal{B} = \{w \in C^0([-T_\omega, T_\omega] \times \mathbb{T}) : \|w\|_\infty \le M_1\}$ into itself and is a strict contraction: by (1.12) and $\int_0^{|t|} |t - \tau|\,d\tau = t^2/2 \le T_\omega^2/2$, $\|\Phi_f w\|_\infty \le \frac{1}{2} C_\beta T_\omega^2 (2 M_1)^3 = 4 C_\beta T_\omega^2 M_1^3 \le \frac{1}{9} M_1$ and $\|\Phi_f w_1 - \Phi_f w_2\|_\infty \le \frac{1}{2} C_\beta T_\omega^2 \cdot 3 (2 M_1)^2 \|w_1 - w_2\|_\infty = 6 C_\beta T_\omega^2 M_1^2 \|w_1 - w_2\|_\infty \le \frac{1}{6} \|w_1 - w_2\|_\infty$. Thus $\Phi_f$ admits a unique fixed point $w_f \in \mathcal{B}$ (producing $w_N^\omega = w_{f_N}$ for every $N \ge 1$ and $w^\omega = w_{u_{\mathrm{lin}}^\omega}$). Moreover, along the Picard iterates $w^{(k + 1)} = \Phi_f w^{(k)}$ ($w^{(0)} = 0$), the algebra bound $[(w + f)^3]_{C^{0, \eta}} \le 12 M_1^2 ([w]_{C^{0, \eta}} + [f]_{C^{0, \eta}})$ and (1.12) give $\sup_{|t| \le T_\omega} [w^{(k + 1)}(t)]_{C^{0, \eta}} \le \frac{1}{6}(\sup [w^{(k)}(t)]_{C^{0, \eta}} + H_1)$, yielding $\sup_{|t| \le T_\omega} \|w_f(t)\|_{C^{0, \eta}} \le 2 H_1$ in the limit and the H\"older Lipschitz estimate
+\begin{equation}\tag{5.6}
+\sup_{|t| \le T_\omega} \|w_N^\omega(t) - w^\omega(t)\|_{C^{0, \eta}(\mathbb{T})} \le C(M_1, H_1) \sup_{|t| \le T_\omega} \|f_N(t) - u_{\mathrm{lin}}^\omega(t)\|_{C^{0, \eta}(\mathbb{T})}.
+\end{equation}
+
+Setting $G_N = (w_N^\omega + f_N)^3$ and $G = (w^\omega + u_{\mathrm{lin}}^\omega)^3$, (5.6) and Proposition~2.3(1) (since $0 < s < \eta \le 1$) imply $\sup_{|t| \le T_\omega} \|G_N(t) - G(t)\|_{H^s(\mathbb{T})} \to 0$. Taking Fourier coefficients in (5.5) gives $\widehat{w^\omega(t)}_n = -\int_0^t \sigma_\beta(t - \tau, n) \widehat{G(\tau)}_n\,d\tau$ and weak velocity modes $\widehat{w_{\mathrm{vel}}^\omega(t)}_n = -\int_0^t \cos(\omega_n(t - \tau)) \widehat{G(\tau)}_n\,d\tau$. Since $|\sigma_\beta(\sigma, n)| \le C'_\beta \langle n \rangle^{-\beta}$ for $|\sigma| \le 1$ and $|\cos(\omega_n \sigma)| \le 1$, Minkowski's integral inequality promotes $w^\omega$ into $C^0([-T_\omega, T_\omega], H^{s + \beta}(\mathbb{T}))$ (with $w_{\mathrm{vel}}^\omega \in C^0([-T_\omega, T_\omega], H^s(\mathbb{T}))$) and gives $\sup_{|t| \le T_\omega} \|w_N^\omega(t) - w^\omega(t)\|_{H^{s + \beta}(\mathbb{T})} \to 0$; in particular $w^\omega$ is a zero-data $H^\beta \times L^2$ remainder and $u_N^\omega = f_N + w_N^\omega \to u_{\mathrm{lin}}^\omega + w^\omega = u^\omega$ uniformly on $[-T_\omega, T_\omega]$ in $H^s(\mathbb{T})$.
+
+For each fixed $N \ge 1$, $f_N$ is a smooth trigonometric polynomial; on the Picard iterates of $w_N^\omega$, the linear $H^1$ product bound $\|\partial_x((w + f_N)^3)\|_{L^2} \le 12 M_1^2 (\|\partial_x w\|_{L^2} + \|\partial_x f_N\|_{L^2})$ yields a uniform $C^0([-T_\omega, T_\omega], H^1(\mathbb{T}))$ bound on the entire interval $[-T_\omega, T_\omega]$ without shrinking $T_\omega$. Since $1 > 1/2$, $H^r(\mathbb{T})$ is a Banach algebra for every $r \ge 1$, so the $+\beta$ Duhamel multiplier decay inductively upgrades $w_N^\omega \in C^0([-T_\omega, T_\omega], H^{1 + k\beta}(\mathbb{T}))$ for every $k \in \mathbb{N}$, hence in $H^m(\mathbb{T})$ for every $m \in \mathbb{N}$; differentiating the Duhamel identity in $t$ yields $C^\infty$ smoothness of $u_N^\omega = f_N + w_N^\omega$ and the pointwise equation $\partial_t^2 u_N^\omega + D_x^{2\beta} u_N^\omega + (u_N^\omega)^3 = 0$ on $(-T_\omega, T_\omega) \times \mathbb{T}$. Passing $N \to \infty$ gives the distributional equation for $u^\omega$. Finally, if $u'$ is any distributional solution on $(-T_\omega, T_\omega) \times \mathbb{T}$ with zero-data energy remainder $w' = u' - u_{\mathrm{lin}}^\omega$ satisfying $\|w'(t)\|_{L^\infty(Q_1)} \le M'$ on $[-T_\omega, T_\omega]$, single-mode testing and the one-dimensional du Bois--Reymond lemma give the variation-of-parameters formula $\widehat{w'(t)}_n = -\int_0^t \sigma_\beta(t - \tau, n) \widehat{((w' + u_{\mathrm{lin}}^\omega)^3)(\tau)}_n\,d\tau$, so $w'(t) = (\Phi_{u_{\mathrm{lin}}^\omega} w')(t)$ almost everywhere on $Q_1$; applying (1.12) and Gr\"onwall's inequality to $D(t) = \|w'(t) - w^\omega(t)\|_{L^\infty(Q_1)} \le 3 C_\beta T_\omega (M' + 2 M_1)^2 \int_0^{|t|} D(\tau)\,d\tau$ yields $D(t) = 0$ on $[-T_\omega, T_\omega]$.
+\end{proof}
+
+
+\section{Quantitative Phase-Transition Benchmarks}
+
+Table~1 displays exact rational values of the critical moment exponent $p_*(\alpha, s, d) = d/(\alpha - s)$ in (1.8), the regularity-free lower threshold $d/\alpha = \inf_{s > 0} p_*(\alpha, s, d)$, the smoothing-window infimum $p_{\min}(d, \beta) = \frac{2d}{d + 2\beta} = \inf\{p_*(\alpha, s, d) : d/2 < \alpha < d/2 + \beta,\; 0 < s < \alpha - d/2\}$, and the scaling-critical exponent $s_c = d/2 - \beta$ across representative supercritical configurations of Theorem~1.2 and Theorem~1.3, including both numerical benchmark triples $(\beta, \alpha, s) = (1/3, 3/5, 1/30)$ and $(1/8, 3/5, 1/30)$ studied in \cite[Sec.~2.3--2.4, pp.~10--13]{RT26}. In every row $1 < p_{\min} < d/\alpha < p_* < 2$, so every centered law with finite moment of order $p \in (p_*, 2)$ (such as $\theta_q$ at $q = (p_* + 2)/2$) has infinite variance yet satisfies the full convergence conclusion, whereas $\theta_{p_*}$ diverges almost surely by Theorem~1.4(a).
+
+
+\begin{table}[htbp]
+\centering
+\caption{Exact critical moment thresholds $p_*(\alpha, s, d) = d/(\alpha - s)$ (with four-decimal rounded values) across 3D global cubic NLW and 1D global/local fractional cubic NLW regimes.}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccccl@{}}
+\toprule
+Regime & $(d, \beta)$ & $s_c$ & $(\alpha, s)$ & $p_{\min}$ & $d/\alpha$ & $p_*(\alpha, s, d)$ & $p_*$ (dec.) & Theorem \\
+\midrule
+3D NLW global & $(3, 1)$ & $1/2$ & $(13/8, 1/16)$ & $6/5$ & $24/13$ & $48/25$ & $1.9200$ & Thm.~1.2 \\
+3D NLW global & $(3, 1)$ & $1/2$ & $(7/4, 1/8)$ & $6/5$ & $12/7$ & $24/13$ & $1.8462$ & Thm.~1.2 \\
+3D NLW global & $(3, 1)$ & $1/2$ & $(19/10, 1/20)$ & $6/5$ & $30/19$ & $60/37$ & $1.6216$ & Thm.~1.2 \\
+3D NLW global & $(3, 1)$ & $1/2$ & $(99/50, 1/50)$ & $6/5$ & $50/33$ & $75/49$ & $1.5306$ & Thm.~1.2 \\
+1D fNLW subcrit. \cite{RT26} & $(1, 1/3)$ & $1/6$ & $(3/5, 1/30)$ & $6/5$ & $5/3$ & $30/17$ & $1.7647$ & Thm.~1.3(b) \\
+1D fNLW subcrit. & $(1, 1/3)$ & $1/6$ & $(16/25, 1/50)$ & $6/5$ & $25/16$ & $50/31$ & $1.6129$ & Thm.~1.3(b) \\
+1D fNLW energy-crit. & $(1, 1/4)$ & $1/4$ & $(5/8, 1/24)$ & $4/3$ & $8/5$ & $12/7$ & $1.7143$ & Thm.~1.3(c) \\
+1D fNLW supercrit. \cite{RT26} & $(1, 1/8)$ & $3/8$ & $(3/5, 1/30)$ & $8/5$ & $5/3$ & $30/17$ & $1.7647$ & Thm.~1.3(c) \\
+1D fNLW supercrit. & $(1, 1/8)$ & $3/8$ & $(9/16, 1/48)$ & $8/5$ & $16/9$ & $24/13$ & $1.8462$ & Thm.~1.3(c) \\
+1D fNLW supercrit. & $(1, 1/16)$ & $7/16$ & $(11/20, 1/100)$ & $16/9$ & $20/11$ & $50/27$ & $1.8519$ & Thm.~1.3(c) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~2 compares the closed-form absolute moments $M_q(\theta) = \int_{\mathbb{R}} |x|^q\,d\theta(x)$ of the unit-variance Student law $\theta_s$ in (1.7) (for which $M_q(\theta_s) = (1 - q)/\cos(\pi q / 2)$ for $q \in [0, 3) \setminus \{1\}$ and $M_1(\theta_s) = 2/\pi$, diverging at $q = 3$), the borderline infinite-variance Pareto law $\theta_2$ ($M_q(\theta_2) = 2/(2 - q)$ for $q < 2$, which suffices for every single row of Table~1 despite $\int x^2\,d\theta_2 = +\infty$), and the critical Pareto law $\theta_{30/17}$ at the \cite{RT26} simulation threshold $p_* = 30/17$ ($M_q(\theta_{30/17}) = 30/(30 - 17 q)$ for $q < 30/17$). Table~3 reports the exact discrete periodic $L^1(\mathbb{T})$ ratios $R_{\beta, N, M}(t) = \frac{1}{M t} \sum_{m=0}^{M-1} |(V_N K_{\beta, t})(m/M)|$ of the de la Vall\'ee Poussin projection $(V_N K_{\beta, t})(x) = t + 2 \sum_{k=1}^{2N - 1} \min(1, 2 - k/N) \frac{\sin((2\pi k)^\beta t)}{(2\pi k)^\beta} \cos(2\pi k x)$ at $(N, M) = (2048, 16384)$, illustrating the uniform $O_\beta(|t|)$ bound of Theorem~1.3(a) across all $\beta \in (0, 1)$.
+
+
+\begin{table}[htbp]
+\centering
+\caption{Exact absolute moments $M_q(\theta) = \int_{\mathbb{R}} |x|^q\,d\theta(x)$ (rounded to six decimal places) for Proposition~2.1.}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Moment order $q$ & $M_q(\theta_s)$ (Student $t_3$) & $M_q(\theta_2)$ (Pareto $p = 2$) & $M_q(\theta_{30/17})$ (Pareto $p = 30/17$) \\
+\midrule
+$0$ & $1.000000$ & $1.000000$ & $1.000000$ \\
+$1/2$ & $0.707107$ & $1.333333$ & $1.395349$ \\
+$1$ & $0.636620$ & $2.000000$ & $2.307692$ \\
+$3/2$ & $0.707107$ & $4.000000$ & $6.666667$ \\
+$30/17$ & $0.820084$ & $8.500000$ & $+\infty$ \\
+$2$ & $1.000000$ & $+\infty$ & $+\infty$ \\
+$5/2$ & $2.121320$ & $+\infty$ & $+\infty$ \\
+$11/4$ & $4.572970$ & $+\infty$ & $+\infty$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[htbp]
+\centering
+\caption{Normalized periodic fractional sine kernel $L^1(\mathbb{T})$ ratios $R_{\beta, 2048, 16384}(t)$ illustrating Theorem~1.3(a).}
+\footnotesize
+\setlength{\tabcolsep}{8pt}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Dispersion $\beta$ & $t = 1$ & $t = 1/2$ & $t = 1/4$ & $t = 1/10$ & $t = 1/20$ \\
+\midrule
+$1/8$ & $1.0000$ & $1.1162$ & $1.3468$ & $1.4373$ & $1.4519$ \\
+$1/4$ & $1.4341$ & $1.2694$ & $1.0000$ & $1.2504$ & $1.4013$ \\
+$1/3$ & $1.4142$ & $1.3157$ & $1.1557$ & $1.0000$ & $1.2024$ \\
+$9/20$ & $1.2884$ & $1.2572$ & $1.1952$ & $1.0532$ & $1.0000$ \\
+$3/4$ & $1.0000$ & $1.0000$ & $1.0000$ & $1.0000$ & $1.0000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Formal Verification in Lean 4}
+
+All definitions, harmonic-analysis estimates, probabilistic convergence and divergence theorems, and deterministic/probabilistic PDE existence, stability, and distributional uniqueness results in Sections 1--5 are formalized and machine-checked in Lean 4 (\texttt{Arxiv260405938.lean}) on top of Mathlib without any unproved assumptions or non-standard axioms: every exported theorem depends solely on the three standard foundational axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. All public definitions and theorem signatures are tactic-free, and the core three-dimensional periodic cubic defocusing wave formulation matches the literal definition of Conjecture~1.5 of \cite[Sec.~1.2, p.~4]{RT26}, including the exact Japanese bracket $\langle n \rangle = \sqrt{(2\pi |n|)^2 + 1}$, the exact Euclidean truncation ball $|n| \le N$, the centered finite-variance condition on a general Borel probability measure $\theta$ on $\mathbb{R}$, Hermitian-symmetric i.i.d. random coefficients on an arbitrary probability space (with non-vacuity certified by \texttt{exists\_\allowbreak{}hermitian\allowbreak{}IIDRandom\allowbreak{}Data} and \texttt{student\allowbreak{}T3\allowbreak{}Law\_\allowbreak{}properties}), global $C^\infty$ smooth truncated solutions, uniform-on-$[-T, T]$ Sobolev convergence for every $T > 0$, the global distributional wave equation against all $C_c^\infty(\mathbb{R} \times \mathbb{T}^3)$ test functions, and distributional uniqueness in $u_{\mathrm{lin}}^\omega + (C^0(\mathbb{R}, H^1(\mathbb{T}^3)) \cap C^1(\mathbb{R}, L^2(\mathbb{T}^3)))$. Table~4 records the exact line anchors of the principal public definitions and theorems in \texttt{Arxiv260405938.lean}.
+
+
+{\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}@{}}
+\caption{Principal definitions and verified theorems in \texttt{Arxiv260405938.lean}.} \\
+\toprule
+Declaration & Anchor & Paper reference & Mathematical content \\
+\midrule
+\endfirsthead
+\multicolumn{4}{@{}l}{\scriptsize\emph{Table 4 (continued).}} \\
+\toprule
+Declaration & Anchor & Paper reference & Mathematical content \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{In\allowbreak{}Periodic\allowbreak{}Sobolev} & \texttt{Arxiv260405938.lean\allowbreak\#L40} & Section~1.1, Section~2.2 & Periodic Sobolev space $H^s(\mathbb{T}^d)$ (with \texttt{sobolev\allowbreak{}Norm} and \texttt{holder\allowbreak{}Norm}) \\
+\texttt{Is\allowbreak{}Centered\allowbreak{}Finite\allowbreak{}Moment} & \texttt{Arxiv260405938.lean\allowbreak\#L89} & Section~1.1, Section~2.1 & Centered $L^p$ and finite-variance (\texttt{Is\allowbreak{}Centered\allowbreak{}Finite\allowbreak{}Variance}) probability laws on $\mathbb{R}$ \\
+\texttt{student\allowbreak{}T3\allowbreak{}Law} & \texttt{Arxiv260405938.lean\allowbreak\#L105} & Section~2.1 & Student-$t_3$ distribution, symmetric \texttt{pareto\allowbreak{}Law}, and critical index \texttt{critical\allowbreak{}Moment} \\
+\texttt{Is\allowbreak{}Hermitian\allowbreak{}IIDRandom\allowbreak{}Data} & \texttt{Arxiv260405938.lean\allowbreak\#L140} & Section~1.1, Section~2.1 & Hermitian independent identically distributed Fourier coefficients on $\mathbb{Z}^d$ \\
+\texttt{truncated\allowbreak{}Fractional\allowbreak{}Free\allowbreak{}Wave} & \texttt{Arxiv260405938.lean\allowbreak\#L174} & Section~1.1, Section~3.2 & Truncated fractional, three-dimensional (\texttt{truncated\allowbreak{}Linear\allowbreak{}Wave}), and general-$H^s$ random free waves \\
+\texttt{Is\allowbreak{}Distributional\allowbreak{}Cubic\allowbreak{}Wave\allowbreak{}Solution} & \texttt{Arxiv260405938.lean\allowbreak\#L226} & Section~1.2, Section~4.2 & Global $C_c^\infty$-distributional cubic wave solution and \texttt{Is\allowbreak{}Zero\allowbreak{}Data\allowbreak{}Energy\allowbreak{}Remainder} on $\mathbb{T}^3$ \\
+\texttt{fractional\allowbreak{}Sine\allowbreak{}Propagator} & \texttt{Arxiv260405938.lean\allowbreak\#L257} & Section~1.2, Section~5.1 & Periodic fractional sine propagator $S_\beta(t)$ and \texttt{fractional\allowbreak{}Laplacian1\allowbreak{}D} on $\mathbb{T}$ \\
+\texttt{Is\allowbreak{}Distributional\allowbreak{}Fractional\allowbreak{}Wave\allowbreak{}On} & \texttt{Arxiv260405938.lean\allowbreak\#L292} & Section~1.2, Section~5.2 & Distributional fractional cubic wave solution and \texttt{Is\allowbreak{}Zero\allowbreak{}Data\allowbreak{}Fractional\allowbreak{}Remainder\allowbreak{}On} on $\mathbb{T}$ \\
+\texttt{student\allowbreak{}T3\allowbreak{}Law\_\allowbreak{}properties} & \texttt{Arxiv260405938.lean\allowbreak\#L448} & Proposition~2.1(1) & Centeredness, unit variance, non-sub-Gaussianity, and finite $p$-th moment for $p<3$ \\
+\texttt{pareto\allowbreak{}Law\_\allowbreak{}properties} & \texttt{Arxiv260405938.lean\allowbreak\#L501} & Proposition~2.1(2) & Centeredness, exact tail $\theta_p(\{|y| \ge x\}) = x^{-p}$, and finite $q$-th moment for $q<p$ \\
+\texttt{exists\_\allowbreak{}hermitian\allowbreak{}IIDRandom\allowbreak{}Data} & \texttt{Arxiv260405938.lean\allowbreak\#L558} & Lemma~2.2 & Kolmogorov product-space realization of Hermitian random data for every probability law $\theta$ \\
+\texttt{holder\_\allowbreak{}embeds\_\allowbreak{}sobolev} & \texttt{Arxiv260405938.lean\allowbreak\#L1337} & Proposition~2.3(1) & Periodic H\"older-to-Sobolev embedding $C^{0,\eta}(\mathbb{T}^d) \hookrightarrow H^s(\mathbb{T}^d)$ for $s<\eta$ \\
+\texttt{periodic\_\allowbreak{}sobolev\_\allowbreak{}L6\_\allowbreak{}all\_\allowbreak{}dim} & \texttt{Arxiv260405938.lean\allowbreak\#L1448} & Proposition~2.3(2) & Unified periodic embedding $H^\beta(\mathbb{T}^d) \hookrightarrow L^6(\mathbb{T}^d)$ for $\beta \ge d/3$ \\
+\texttt{heavy\allowbreak{}Tail\_\allowbreak{}free\allowbreak{}Wave\_\allowbreak{}holder\_\allowbreak{}sobolev\_\allowbreak{}convergence} & \texttt{Arxiv260405938.lean\allowbreak\#L2474} & Theorem~1.1(a) & Almost sure spacetime $C^{0,\eta}$ and $C^0_t H^s_x \cap C^1_t H^{s-\beta}_x$ free-wave convergence for $p>p_*$ \\
+\texttt{general\_\allowbreak{}Hs\_\allowbreak{}randomization\_\allowbreak{}free\allowbreak{}Wave\_\allowbreak{}convergence} & \texttt{Arxiv260405938.lean\allowbreak\#L2495} & Theorem~1.1(b) & Almost sure $C^0_t L^\infty_x$ and $C^0_t H^s_x$ convergence for finite-variance randomization in $H^s \times H^{s-\beta}$ \\
+\texttt{critical\allowbreak{}Moment\_\allowbreak{}pareto\_\allowbreak{}divergence} & \texttt{Arxiv260405938.lean\allowbreak\#L2539} & Theorem~1.4(a) & Almost sure $\limsup_N \|u_{0,N}\|_{H^s(\mathbb{T}^d)} = +\infty$ for symmetric Pareto laws at $p = p_*$ \\
+\texttt{noncentered\_\allowbreak{}L3\_\allowbreak{}blowup\_\allowbreak{}three\_\allowbreak{}dim} & \texttt{Arxiv260405938.lean\allowbreak\#L2609} & Theorem~1.4(c) & Almost sure $\lim_N \|u_{0,N}\|_{L^3(\mathbb{T}^3)} = +\infty$ for non-centered laws across $\alpha \in (3/2,2)$ \\
+\texttt{cubic\allowbreak{}Wave3\allowbreak{}D\_\allowbreak{}global\_\allowbreak{}smooth\_\allowbreak{}cauchy} & \texttt{Arxiv260405938.lean\allowbreak\#L4110} & Section~4.1 & Global $C^\infty(\mathbb{R}\times\mathbb{T}^3)$ Cauchy theory and energy conservation for trigonometric data \\
+\texttt{cubic\allowbreak{}Wave3\allowbreak{}D\_\allowbreak{}da\allowbreak{}Prato\_\allowbreak{}debussche\_\allowbreak{}global} & \texttt{Arxiv260405938.lean\allowbreak\#L4131} & Proposition~4.1 & Global three-dimensional Da Prato--Debussche energy remainder, stability, and distributional uniqueness \\
+\texttt{fractional\allowbreak{}Wave1\allowbreak{}D\_\allowbreak{}subcritical\_\allowbreak{}global} & \texttt{Arxiv260405938.lean\allowbreak\#L4169} & Section~4.1, Proposition~4.1 & Global one-dimensional smooth and Da Prato--Debussche theory on $\mathbb{T}$ for $\beta \in [1/3,1/2)$ \\
+\texttt{fractional\allowbreak{}Sine\allowbreak{}Propagator\_\allowbreak{}uniform\_\allowbreak{}L1\_\allowbreak{}and\_\allowbreak{}holder} & \texttt{Arxiv260405938.lean\allowbreak\#L6221} & Theorem~1.3(a), Section~5.1 & Uniform periodic kernel bound $\|K_{\beta,t}\|_{L^1(\mathbb{T})} \le C_\beta |t|$ and $C^{0,\eta}$ gain for $\beta \in (0,1)$ \\
+\texttt{fractional\allowbreak{}Wave1\allowbreak{}D\_\allowbreak{}all\_\allowbreak{}beta\_\allowbreak{}local\_\allowbreak{}holder} & \texttt{Arxiv260405938.lean\allowbreak\#L6241} & Section~5.2 & Deterministic local $C^0_t C^{0,\eta}_x$ contraction, $+\beta$ smoothing, and uniqueness for all $\beta \in (0,1/2)$ \\
+\texttt{conjecture\_\allowbreak{}1\_\allowbreak{}5\_\allowbreak{}infinite\allowbreak{}Variance\_\allowbreak{}3d\_\allowbreak{}global} & \texttt{Arxiv260405938.lean\allowbreak\#L6645} & Theorem~1.2 & Global three-dimensional cubic wave well-posedness under centered $L^p$ tails for $p > 3/(\alpha-s)$ \\
+\texttt{conjecture\_\allowbreak{}1\_\allowbreak{}5\_\allowbreak{}heavy\allowbreak{}Tail\_\allowbreak{}3d\_\allowbreak{}global} & \texttt{Arxiv260405938.lean\allowbreak\#L6737} & Theorem~1.2 & Unconditional global affirmative resolution of Conjecture~1.5 under centered finite variance \\
+\texttt{student\allowbreak{}T3\_\allowbreak{}conjecture\_\allowbreak{}1\_\allowbreak{}5\_\allowbreak{}global} & \texttt{Arxiv260405938.lean\allowbreak\#L6778} & Theorem~1.2 & Global three-dimensional cubic wave well-posedness for the non-sub-Gaussian Student-$t_3$ law \\
+\texttt{burq\_\allowbreak{}tzvetkov\_\allowbreak{}general\_\allowbreak{}Hs\_\allowbreak{}finite\allowbreak{}Variance\_\allowbreak{}global} & \texttt{Arxiv260405938.lean\allowbreak\#L6815} & Theorem~1.2 & Global three-dimensional well-posedness for finite-variance randomization of arbitrary $H^s \times H^{s-1}$ data \\
+\texttt{uniform\_\allowbreak{}moment\_\allowbreak{}iff\_\allowbreak{}finite\_\allowbreak{}variance\_\allowbreak{}3d} & \texttt{Arxiv260405938.lean\allowbreak\#L6915} & Theorem~1.4(b) & Characterization of $p \ge 2$ by uniform three-dimensional well-posedness across $\alpha \in (3/2,2)$ and $s \in (0,\alpha-3/2)$ \\
+\texttt{conjecture\_\allowbreak{}1\_\allowbreak{}7\_\allowbreak{}subcritical\_\allowbreak{}1d\_\allowbreak{}global} & \texttt{Arxiv260405938.lean\allowbreak\#L6982} & Theorem~1.3(b) & Global one-dimensional fractional well-posedness for $\beta \in [1/3,1/2)$ and $p > 1/(\alpha-s)$ (Conjecture~1.7 Item~1) \\
+\texttt{conjecture\_\allowbreak{}1\_\allowbreak{}7\_\allowbreak{}supercritical\_\allowbreak{}and\_\allowbreak{}all\_\allowbreak{}beta\_\allowbreak{}1d\_\allowbreak{}local} & \texttt{Arxiv260405938.lean\allowbreak\#L7079} & Theorem~1.3(c) & Local one-dimensional fractional well-posedness and $+\beta$ smoothing for all $\beta \in (0,1/2)$ (Conjecture~1.7 Item~2) \\
+\texttt{student\allowbreak{}T3\_\allowbreak{}conjecture\_\allowbreak{}1\_\allowbreak{}7\_\allowbreak{}1d} & \texttt{Arxiv260405938.lean\allowbreak\#L7188} & Theorem~1.3(b)--(c), Section~6 & Student-$t_3$ and Pareto-$2$ benchmark instantiations at $(1/3,3/5,1/30)$ and $(1/8,3/5,1/30)$ \\
+\end{longtable}}
+
+\begin{thebibliography}{99}
+
+\bibitem{AT08}
+A.~Ayache and N.~Tzvetkov, \emph{$L^p$ properties for Gaussian random series}, Trans. Amer. Math. Soc. \textbf{360} (2008), no.~8, 4425--4439, \url{https://doi.org/10.1090/S0002-9947-08-04456-5}.
+
+\bibitem{BOP15}
+\'A.~B\'enyi, T.~Oh, and O.~Pocovnicu, \emph{Wiener randomization on unbounded domains and an application to almost sure well-posedness of NLS}, in \emph{Excursions in Harmonic Analysis}, Vol.~4, Appl. Numer. Harmon. Anal., Birkh\"auser/Springer, Cham, 2015, pp.~3--25, \url{https://doi.org/10.1007/978-3-319-20188-7_1}.
+
+\bibitem{BT08a}
+N.~Burq and N.~Tzvetkov, \emph{Random data Cauchy theory for supercritical wave equations I: local theory}, Invent. Math. \textbf{173} (2008), no.~3, 449--475, \url{https://doi.org/10.1007/s00222-008-0124-z}.
+
+\bibitem{BT08b}
+N.~Burq and N.~Tzvetkov, \emph{Random data Cauchy theory for supercritical wave equations II: a global existence result}, Invent. Math. \textbf{173} (2008), no.~3, 477--496, \url{https://doi.org/10.1007/s00222-008-0123-0}.
+
+\bibitem{BT14}
+N.~Burq and N.~Tzvetkov, \emph{Probabilistic well-posedness for the cubic wave equation}, J. Eur. Math. Soc. (JEMS) \textbf{16} (2014), no.~1, 1--30, \url{https://doi.org/10.4171/JEMS/426}.
+
+\bibitem{CO12}
+J.~Colliander and T.~Oh, \emph{Almost sure well-posedness of the cubic nonlinear Schr\"odinger equation below $L^2(\mathbb{T})$}, Duke Math. J. \textbf{161} (2012), no.~3, 367--414, \url{https://doi.org/10.1215/00127094-1507400}.
+
+\bibitem{CL80}
+J.~Cuzick and T.~L. Lai, \emph{On random Fourier series}, Trans. Amer. Math. Soc. \textbf{261} (1980), no.~1, 53--80, \url{https://doi.org/10.1090/S0002-9947-1980-0576863-8}.
+
+\bibitem{DPD03}
+G.~Da~Prato and A.~Debussche, \emph{Strong solutions to the stochastic quantization equations}, Ann. Probab. \textbf{31} (2003), no.~4, 1900--1916, \url{https://doi.org/10.1214/aop/1068646370}.
+
+\bibitem{Kah85}
+J.-P. Kahane, \emph{Some Random Series of Functions}, 2nd ed., Cambridge Stud. Adv. Math., vol.~5, Cambridge Univ. Press, Cambridge, 1985.
+
+\bibitem{Leb05}
+G.~Lebeau, \emph{Perte de r\'egularit\'e pour les \'equations d'ondes sur-critiques}, Bull. Soc. Math. France \textbf{133} (2005), no.~1, 145--157, \url{https://doi.org/10.24033/bsmf.2482}.
+
+\bibitem{LT91}
+M.~Ledoux and M.~Talagrand, \emph{Probability in Banach Spaces: Isoperimetry and Processes}, Ergeb. Math. Grenzgeb. (3), vol.~23, Springer-Verlag, Berlin, 1991, \url{https://doi.org/10.1007/978-3-642-20212-4}.
+
+\bibitem{MP81}
+M.~B. Marcus and G.~Pisier, \emph{Random Fourier Series with Applications to Harmonic Analysis}, Ann. of Math. Stud., vol.~101, Princeton Univ. Press, Princeton, NJ, 1981, \url{https://doi.org/10.1515/9781400881536}.
+
+\bibitem{OP16}
+T.~Oh and O.~Pocovnicu, \emph{Probabilistic global well-posedness of the energy-critical defocusing quintic nonlinear wave equation on $\mathbb{R}^3$}, J. Math. Pures Appl. (9) \textbf{105} (2016), no.~3, 342--366, \url{https://doi.org/10.1016/j.matpur.2015.11.003}.
+
+\bibitem{Ros70}
+H.~P. Rosenthal, \emph{On the subspaces of $L^p$ $(p > 2)$ spanned by sequences of independent random variables}, Israel J. Math. \textbf{8} (1970), no.~3, 273--303, \url{https://doi.org/10.1007/BF02771562}.
+
+\bibitem{RT26}
+Wandrille Ruffenach and Nikolay Tzvetkov, \emph{Numerical study of probabilistic well-posedness of one dimensional fractional nonlinear wave equations}, preprint (2026), arXiv:2604.05938, \url{https://arxiv.org/abs/2604.05938}.
+
+\bibitem{SZ54}
+R.~Salem and A.~Zygmund, \emph{Some properties of trigonometric series whose terms have random signs}, Acta Math. \textbf{91} (1954), 245--301, \url{https://doi.org/10.1007/BF02393433}.
+
+\bibitem{ST20a}
+C.~Sun and N.~Tzvetkov, \emph{Concerning the pathological set in the context of probabilistic well-posedness}, C. R. Math. Acad. Sci. Paris \textbf{358} (2020), no.~9--10, 989--999, \url{https://doi.org/10.5802/crmath.102}.
+
+\bibitem{ST20b}
+C.~Sun and N.~Tzvetkov, \emph{Gibbs measure dynamics for the fractional NLS}, SIAM J. Math. Anal. \textbf{52} (2020), no.~5, 4638--4704, \url{https://doi.org/10.1137/19M1308153}.
+
+\bibitem{ST20c}
+C.~Sun and N.~Tzvetkov, \emph{New examples of probabilistic well-posedness for nonlinear wave equations}, J. Funct. Anal. \textbf{278} (2020), no.~2, Art.~108322, 47~pp., \url{https://doi.org/10.1016/j.jfa.2019.108322}.
+
+\bibitem{Tao06}
+T.~Tao, \emph{Nonlinear Dispersive Equations: Local and Global Analysis}, CBMS Reg. Conf. Ser. Math., vol.~106, Amer. Math. Soc., Providence, RI, 2006, \url{https://doi.org/10.1090/cbms/106}.
+
+\bibitem{Tzv19}
+N.~Tzvetkov, \emph{Random data wave equations}, in \emph{Singular Random Dynamics} (Cetraro, 2016), Lecture Notes in Math., vol.~2253, Springer, Cham, 2019, pp.~221--313, \url{https://doi.org/10.1007/978-3-030-29545-5_4}.
+
+\end{thebibliography}
+
+\end{document}
